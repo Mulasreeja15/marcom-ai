@@ -51,6 +51,11 @@ def test_channel_limits_and_sms_rules():
     assert "CHN-001" in rules_fired(long_subject, "Learn more.", "email")
 
 
+def test_finding_messages_quote_trimmed_match():
+    msgs = [f["message"] for f in compliance.run_rules("", "100% secure. Learn more.", "linkedin")]
+    assert "Prohibited absolute claim '100%'." in msgs
+
+
 def test_findings_cite_knowledge_base():
     findings = compliance.run_rules("", "The best camera. Learn more.", "linkedin")
     assert findings[0]["citation"], "every finding should cite the governing guideline"

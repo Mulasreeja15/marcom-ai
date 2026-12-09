@@ -124,5 +124,5 @@ SQLite access is serialised with an RLock and short-lived connections. The pipel
 ## 7. Numbers to quote (from the seeded demo and tests)
 
 - 7 agents · 16 policy rules (8 route to Legal) · 6 knowledge documents (about 30 chunks)
-- 44 automated tests, including live-path tests for Azure OpenAI, Teams, Graph and Power Automate
+- 45 unit/API tests + 20 browser E2E tests (Edge via Playwright), including live-path tests for Azure OpenAI, Teams, Graph and Power Automate
 - Seed data: average first-draft score about 54 → 100 after self-correction; 62.5% first-pass rate

@@ -19,7 +19,7 @@ self-contained addition; no lab content was modified):
 ```powershell
 cd marcom-ai
 .\run.ps1            # creates .venv, installs deps, starts http://127.0.0.1:8000
-.\run.ps1 -Test      # same, but runs the 44 tests first
+.\run.ps1 -Test      # same, but runs the 45 unit/API tests first
 ```
 
 The first start seeds four demo campaigns, which go **through the real agent pipeline** (nothing is hard-coded).
@@ -95,7 +95,7 @@ Copy `.env.example` to `.env` and fill in only the blocks you want:
 ```powershell
 .\.venv\Scripts\python -m pytest -q
 ```
-44 tests cover every compliance rule and auto-fix, RAG ingest/search/answer, the end-to-end pipeline,
+45 unit/API tests (plus 20 browser E2E tests in `e2e/`, see TEST_REPORT.md) cover every compliance rule and auto-fix, RAG ingest/search/answer, the end-to-end pipeline,
 the approval stages, request-changes versioning, human edits, the callback secret, segregation of duties,
 the security headers and API key, the Wrike mock contract, the MCP protocol, chat routing, the seeded analytics,
 and the live paths of Azure OpenAI, Teams, Graph and Power Automate.

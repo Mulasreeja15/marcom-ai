@@ -74,7 +74,8 @@ def _pattern_check(pattern: str, message: str, suggestion: str, flags: int = I):
             if key in seen:
                 continue
             seen.add(key)
-            hits.append(Hit(_excerpt(text, m), message.format(m=m.group(0)), suggestion.format(m=m.group(0))))
+            word = m.group(0).strip()
+            hits.append(Hit(_excerpt(text, m), message.format(m=word), suggestion.format(m=word)))
         return hits
     return check
 

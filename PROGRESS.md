@@ -9,6 +9,7 @@ Resume point for any interrupted session. Update after every milestone.
 | 3 | Security (API key, CSP/headers, input limits, segregation of duties) + live-path integration tests | ✅ done — 44 tests pass |
 | 4 | README, .env.example, run.ps1, integration setup docs; live-server E2E verified | ✅ done |
 | 5 | INTERVIEW_GUIDE.md (verified against running app) | ✅ done |
+| 6 | Browser E2E suite (Playwright + Edge), TEST_REPORT.md, render-race fix | ✅ done |
 
 ## How to resume
 ```powershell
@@ -18,7 +19,7 @@ cd marcom-ai
 ```
 
 ## Status: MVP complete (2026-12-09)
-- 44/44 tests pass; full workflow verified over HTTP on the live server.
+- 45/45 unit/API tests + 20/20 browser E2E tests pass (see TEST_REPORT.md); fixed a stale-render race found by E2E.
 - Everything runs locally in simulation mode; live integrations need credentials in `.env` (see README).
 
 ## Next steps (optional)

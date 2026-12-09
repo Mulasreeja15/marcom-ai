@@ -304,14 +304,21 @@ views.integrations = async () => {
 };
 
 /* ---------- router ---------- */
+let renderSeq = 0;  // guards against out-of-order async renders overwriting a newer view
 async function render() {
+  const seq = ++renderSeq;
   const [, name = "dashboard", arg] = location.hash.split("/");
   const view = views[name] || views.dashboard;
   document.querySelectorAll("[data-nav]").forEach((a) => a.classList.toggle("active", a.dataset.nav === name || (name === "campaign" && a.dataset.nav === "campaigns")));
   try {
-    main.innerHTML = await view(arg);
+    const html = await view(arg);
+    if (seq !== renderSeq) return;  // a newer navigation already rendered; drop this stale result
+    main.innerHTML = html;
     view.after?.(arg);
-  } catch (e) { main.innerHTML = `<div class="card"><h2>Something went wrong</h2><p>${esc(e.message)}</p></div>`; }
+  } catch (e) {
+    if (seq !== renderSeq) return;
+    main.innerHTML = `<div class="card"><h2>Something went wrong</h2><p>${esc(e.message)}</p></div>`;
+  }
   refreshChrome();
 }
 async function refreshChrome() {
