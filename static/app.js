@@ -195,7 +195,7 @@ views.approvals = async () => {
   <div class="card row" style="margin-bottom:16px"><label for="me" style="margin:0">Deciding as</label><input id="me" style="max-width:260px" value="${esc(userName())}"></div>
   ${items.length ? `<div class="grid g2">${items.map((a) => `<div class="asset">
     <div class="row between"><div class="row"><strong>${esc(a.stage_name)}</strong>${pill("pending", a.approver_role)}</div><div class="score ok">${fmt(a.compliance_score)}<span class="small muted">/100</span></div></div>
-    <p class="small muted"><a href="#/campaign/${esc(a.campaign_id)}">${esc(a.campaign)}</a> · ${esc(CHANNELS[a.channel] || a.channel)} · v${a.version}${a.requires_legal ? " · Legal stage follows" : ""}</p>
+    <p class="small muted"><a href="#/campaign/${esc(a.campaign_id)}">${esc(a.campaign)}</a> · ${esc(CHANNELS[a.channel] || a.channel)} · v${a.version}${a.requires_legal && a.stage === 2 ? " · Legal stage follows" : ""}</p>
     <h3>${esc(a.title)}</h3><div class="copy">${esc(a.body)}</div>
     <label style="margin-top:10px" for="c-${esc(a.id)}">Comment</label><input id="c-${esc(a.id)}" placeholder="Optional for approve; used as rewrite guidance for changes">
     <div class="row" style="margin-top:10px">

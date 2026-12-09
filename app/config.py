@@ -22,7 +22,11 @@ def _load_dotenv(path: Path) -> None:
         if not line or line.startswith("#") or "=" not in line:
             continue
         key, _, value = line.partition("=")
-        key, value = key.strip(), value.strip().strip('"').strip("'")
+        key, value = key.strip(), value.strip()
+        if value[:1] in ('"', "'"):
+            value = value[1:].split(value[0], 1)[0]
+        else:  # drop inline comments: KEY=   # note
+            value = "" if value.startswith("#") else value.split(" #", 1)[0].strip()
         # Real environment variables win over the .env file.
         os.environ.setdefault(key, value)
 
