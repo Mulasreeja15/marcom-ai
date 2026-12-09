@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MarCom AI — Agentic Marketing &amp; Brand Governance</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230F766E'/><text x='16' y='22' font-size='16' text-anchor='middle' fill='white' font-family='Segoe UI,Arial' font-weight='700'>M</text></svg>">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="shell">
+    <nav class="side" aria-label="Main">
+      <div class="brand"><span class="logo" aria-hidden="true">M</span><div><strong>MarCom AI</strong><small>Brand governance</small></div></div>
+      <a href="#/dashboard" data-nav="dashboard">Dashboard</a>
+      <a href="#/campaigns" data-nav="campaigns">Campaigns</a>
+      <a href="#/approvals" data-nav="approvals">Approvals <span id="pendingBadge" class="badge" hidden></span></a>
+      <a href="#/compliance" data-nav="compliance">Compliance reviewer</a>
+      <a href="#/knowledge" data-nav="knowledge">Knowledge (RAG)</a>
+      <a href="#/wrike" data-nav="wrike">Wrike projects</a>
+      <a href="#/agents" data-nav="agents">Agents &amp; trace</a>
+      <a href="#/integrations" data-nav="integrations">Integrations</a>
+      <div class="side-foot">
+        <div id="modeChip" class="chip">…</div>
+        <button id="themeBtn" class="ghost small" type="button">Toggle theme</button>
+        <button id="resetBtn" class="ghost small" type="button">Reset demo data</button>
+      </div>
+    </nav>
+    <main id="main" tabindex="-1"><div class="loading">Loading…</div></main>
+  </div>
+
+  <button id="chatToggle" class="chat-toggle" type="button" aria-expanded="false" aria-controls="chat">Ask MarCom AI</button>
+  <aside id="chat" class="chat" hidden aria-label="Ask MarCom AI">
+    <header><strong>Ask MarCom AI</strong><button id="chatClose" class="ghost small" type="button" aria-label="Close chat">✕</button></header>
+    <div id="chatLog" class="chat-log" aria-live="polite">
+      <div class="msg bot">Hi! The orchestrator routes your question to the right agent. Try:
+        <button class="link" data-q="What are the rules for SMS messages?">What are the rules for SMS messages?</button>
+        <button class="link" data-q='Check "The best thermostat ever!! 100% guaranteed savings"'>Check "The best thermostat ever!! 100% guaranteed savings"</button>
+        <button class="link" data-q="Show me the governance KPIs">Show me the governance KPIs</button>
+        <button class="link" data-q="Which campaigns are pending approval?">Which campaigns are pending approval?</button>
+      </div>
+    </div>
+    <form id="chatForm"><label class="sr" for="chatInput">Message</label><input id="chatInput" autocomplete="off" placeholder="Ask about guidelines, check copy, KPIs…"><button type="submit">Send</button></form>
+  </aside>
+  <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
