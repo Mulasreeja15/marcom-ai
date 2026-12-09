@@ -73,6 +73,11 @@ async def decide(approval_id: str, decision: str, decided_by: str, comment: str 
     if approval["status"] != "pending":
         raise ValueError(f"approval already {approval['status']}")
     asset = db.one("SELECT * FROM assets WHERE id = ?", (approval["asset_id"],))
+    if decision == "approve" and db.one(
+            "SELECT 1 FROM approvals WHERE asset_id = ? AND asset_version = ? AND stage > 1 AND stage <> ? "
+            "AND status = 'approved' AND LOWER(decided_by) = LOWER(?)",
+            (asset["id"], approval["asset_version"], approval["stage"], decided_by)):
+        raise ValueError("Segregation of duties: the same person cannot approve more than one stage of an asset.")
     status = {"approve": "approved", "reject": "rejected", "request_changes": "changes_requested"}[decision]
     db.update("approvals", approval_id, {"status": status, "decided_by": decided_by, "comment": comment,
                                          "decided_at": db.now()})

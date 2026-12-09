@@ -11,9 +11,15 @@ const pill = (s, text) => `<span class="pill st-${esc(s)}"><span class="dot" ari
 const sim = (label = "SIMULATED") => `<span class="sim-tag">${esc(label)}</span>`;
 const userName = () => localStorage.getItem("marcom.user") || "Jordan Lee (Brand)";
 
-async function api(path, opts = {}) {
-  const res = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts,
-    body: opts.body ? JSON.stringify(opts.body) : undefined });
+async function api(path, opts = {}, retried = false) {
+  const headers = { "Content-Type": "application/json" };
+  const key = sessionStorage.getItem("marcom.key");
+  if (key) headers["X-API-Key"] = key;
+  const res = await fetch(path, { ...opts, headers, body: opts.body ? JSON.stringify(opts.body) : undefined });
+  if (res.status === 401 && !retried && path.startsWith("/api/")) {
+    const k = prompt("This server requires an API key (MARCOM_API_KEY):");
+    if (k) { sessionStorage.setItem("marcom.key", k); return api(path, opts, true); }
+  }
   if (res.status === 204) return null;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail || data));

@@ -65,6 +65,9 @@ class Settings:
     wrike_token: str = field(default_factory=lambda: _env("WRIKE_TOKEN", "mock-wrike-token"))
     wrike_parent_folder: str = field(default_factory=lambda: _env("WRIKE_PARENT_FOLDER_ID", "IEAAMOCKROOT"))
 
+    # Optional API key required for every state-changing /api call (X-API-Key header).
+    api_key: str = field(default_factory=lambda: _env("MARCOM_API_KEY"))
+
     # MCP endpoint for Copilot Studio. Empty => no API key required (local dev).
     mcp_api_key: str = field(default_factory=lambda: _env("MCP_API_KEY"))
 

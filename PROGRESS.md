@@ -6,8 +6,8 @@ Resume point for any interrupted session. Update after every milestone.
 |---|-----------|--------|
 | 1 | Backend: config, SQLite, RAG (BM25), 7 agents, approvals, Wrike mock, MCP, API | ✅ done — 36 tests pass |
 | 2 | Frontend SPA (`static/app.js`) + local server running | ✅ done — verified via headless Edge screenshots |
-| 3 | Security hardening (API key / headers / input limits / segregation of duties) + tests | ⏳ in progress |
-| 4 | README, .env.example, run script, integration setup docs | ⬜ |
+| 3 | Security (API key, CSP/headers, input limits, segregation of duties) + live-path integration tests | ✅ done — 44 tests pass |
+| 4 | README, .env.example, run script, integration setup docs | ⏳ in progress |
 | 5 | INTERVIEW_GUIDE.md | ⬜ |
 
 ## How to resume

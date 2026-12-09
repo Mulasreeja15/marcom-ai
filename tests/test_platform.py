@@ -38,9 +38,9 @@ def test_pipeline_generates_reviews_and_self_corrects(client):
 def test_multistage_approval_and_launch_gate(client):
     cid, c = _run(client)
     assert client.post(f"/api/campaigns/{cid}/launch").status_code == 409  # not approved yet
-    for _ in range(2):  # brand stage then legal stage
+    for who in ("Brand QA", "Legal QA"):  # brand stage then legal stage
         for ap in client.get("/api/approvals").json():
-            r = client.post(f"/api/approvals/{ap['id']}/decision", json={"decision": "approve", "decided_by": "QA"})
+            r = client.post(f"/api/approvals/{ap['id']}/decision", json={"decision": "approve", "decided_by": who})
             assert r.status_code == 200
     c = client.get(f"/api/campaigns/{cid}").json()
     assert c["status"] == "approved"
@@ -145,3 +145,29 @@ def test_seeded_demo_and_analytics(seeded_client):
     a = seeded_client.get("/api/analytics").json()
     assert a["avg_compliance_score"] > a["avg_first_pass_score"]
     assert a["approvals_pending"] > 0 and a["insights"] and a["performance"]
+
+
+def test_segregation_of_duties(client):
+    _run(client, {**BRIEF, "channels": ["email"]})
+    brand = client.get("/api/approvals").json()[0]
+    client.post(f"/api/approvals/{brand['id']}/decision", json={"decision": "approve", "decided_by": "Alex"})
+    legal = client.get("/api/approvals").json()[0]
+    assert legal["stage_name"] == "Legal review"
+    r = client.post(f"/api/approvals/{legal['id']}/decision", json={"decision": "approve", "decided_by": "alex"})
+    assert r.status_code == 409 and "Segregation" in r.json()["detail"]
+    ok = client.post(f"/api/approvals/{legal['id']}/decision", json={"decision": "approve", "decided_by": "Sam"})
+    assert ok.json()["asset_status"] == "approved"
+
+
+def test_security_headers_and_input_limits(client):
+    r = client.get("/api/health")
+    assert r.headers["x-content-type-options"] == "nosniff" and "frame-ancestors 'none'" in r.headers["content-security-policy"]
+    assert client.post("/api/compliance/check", json={"body": "x" * 10001}).status_code == 422
+
+
+def test_api_key_protects_writes(client, monkeypatch):
+    from app import config
+    monkeypatch.setattr(config.settings, "api_key", "s3cret")
+    assert client.get("/api/campaigns").status_code == 200  # reads stay open
+    assert client.post("/api/compliance/check", json={"body": "hi"}).status_code == 401
+    assert client.post("/api/compliance/check", json={"body": "hi"}, headers={"X-API-Key": "s3cret"}).status_code == 200

@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -37,6 +37,27 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="MarCom AI - Agentic Marketing & Brand Governance", version="1.0.0", lifespan=lifespan)
 app.mount("/mock/wrike", wrike_app)
+
+CSP = ("default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; "
+       "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+OPEN_WRITE_PATHS = ("/callback",)  # authenticated by their own shared secret
+
+
+@app.middleware("http")
+async def security(request: Request, call_next):
+    key = config.settings.api_key
+    path = request.url.path
+    if (key and path.startswith("/api/") and request.method not in ("GET", "HEAD", "OPTIONS")
+            and not path.endswith(OPEN_WRITE_PATHS)
+            and not hmac.compare_digest(request.headers.get("x-api-key", ""), key)):
+        return JSONResponse({"detail": "Missing or invalid X-API-Key"}, status_code=401)
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    if not path.endswith(("/docs", "/redoc")):  # Swagger UI loads assets from a CDN
+        response.headers.setdefault("Content-Security-Policy", CSP)
+    return response
 app.include_router(mcp_router)
 
 
@@ -46,7 +67,7 @@ class CampaignIn(BaseModel):
     product: str = "Zava Home Hub"
     audience: str = "homeowners"
     objective: str = "Drive awareness"
-    key_messages: list[str] = []
+    key_messages: list[str] = Field(default=[], max_length=10)
     channels: list[Channel] = Field(min_length=1)
     budget: float = Field(default=10000, ge=0)
     region: str = "North America"
@@ -58,7 +79,7 @@ class CampaignIn(BaseModel):
 class DecisionIn(BaseModel):
     decision: Literal["approve", "reject", "request_changes"]
     decided_by: str = Field(min_length=1, max_length=80)
-    comment: str = ""
+    comment: str = Field(default="", max_length=2000)
 
 
 class CallbackIn(DecisionIn):
@@ -67,27 +88,27 @@ class CallbackIn(DecisionIn):
 
 class AssetEditIn(BaseModel):
     title: str
-    body: str = Field(min_length=1)
-    editor: str = "Marketer"
+    body: str = Field(min_length=1, max_length=10000)
+    editor: str = Field(default="Marketer", max_length=80)
 
 
 class ComplianceIn(BaseModel):
-    title: str = ""
-    body: str = Field(min_length=1)
+    title: str = Field(default="", max_length=300)
+    body: str = Field(min_length=1, max_length=10000)
     channel: Channel = "linkedin"
 
 
 class DocIn(BaseModel):
     title: str = Field(min_length=1)
-    content: str = Field(min_length=20)
+    content: str = Field(min_length=20, max_length=200_000)
 
 
 class AskIn(BaseModel):
-    question: str = Field(min_length=2)
+    question: str = Field(min_length=2, max_length=1000)
 
 
 class ChatIn(BaseModel):
-    message: str = Field(min_length=1)
+    message: str = Field(min_length=1, max_length=4000)
 
 
 def _404(what: str):
