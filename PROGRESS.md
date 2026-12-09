@@ -5,8 +5,8 @@ Resume point for any interrupted session. Update after every milestone.
 | # | Milestone | Status |
 |---|-----------|--------|
 | 1 | Backend: config, SQLite, RAG (BM25), 7 agents, approvals, Wrike mock, MCP, API | ✅ done — 36 tests pass |
-| 2 | Frontend SPA (`static/app.js`) + local server running | ⏳ in progress |
-| 3 | Security hardening (API key / headers / input limits) + tests | ⬜ |
+| 2 | Frontend SPA (`static/app.js`) + local server running | ✅ done — verified via headless Edge screenshots |
+| 3 | Security hardening (API key / headers / input limits / segregation of duties) + tests | ⏳ in progress |
 | 4 | README, .env.example, run script, integration setup docs | ⬜ |
 | 5 | INTERVIEW_GUIDE.md | ⬜ |
 
