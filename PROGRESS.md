@@ -8,7 +8,7 @@ Resume point for any interrupted session. Update after every milestone.
 | 2 | Frontend SPA (`static/app.js`) + local server running | ✅ done — verified via headless Edge screenshots |
 | 3 | Security (API key, CSP/headers, input limits, segregation of duties) + live-path integration tests | ✅ done — 44 tests pass |
 | 4 | README, .env.example, run.ps1, integration setup docs; live-server E2E verified | ✅ done |
-| 5 | INTERVIEW_GUIDE.md | ⏳ in progress |
+| 5 | INTERVIEW_GUIDE.md (verified against running app) | ✅ done |
 
 ## How to resume
 ```powershell
@@ -16,3 +16,13 @@ cd marcom-ai
 .\.venv\Scripts\python -m pytest -q          # verify
 .\.venv\Scripts\python -m uvicorn app.main:app --port 8000
 ```
+
+## Status: MVP complete (2026-12-09)
+- 44/44 tests pass; full workflow verified over HTTP on the live server.
+- Everything runs locally in simulation mode; live integrations need credentials in `.env` (see README).
+
+## Next steps (optional)
+1. Add Azure OpenAI credentials to `.env` → richer copy + AI second-opinion review (needs your Azure subscription).
+2. Teams webhook / Graph app registration / Power Automate flow → live notifications and approvals (needs tenant admin consent).
+3. Dev tunnel + Copilot Studio MCP connection (needs Microsoft sign-in).
+4. Production roadmap: see INTERVIEW_GUIDE.md §6.
