@@ -16,7 +16,7 @@ Resume point for any interrupted session. Update after every milestone.
 | 10 | Financial-services policy pack (FIN-001..004 + knowledge doc), live scenario script (`scripts/demo_scenario.py`), Gemini JSON/503 hardening | ✅ done — 98 unit + 20 E2E pass; live scenario 21/21 on gemini-3.5-flash-lite |
 | 11 | MCP checker (11/11 local), live browser check (7/7), strategist claim screening, UI polish | ✅ done (2026-12-10) |
 | 12 | Docs: README, ARCHITECTURE, DEMO_GUIDE, DEPLOYMENT, INTERVIEW_GUIDE, LINKEDIN_POST, RESUME_BULLETS, NOTICE, TEST_REPORT; Dockerfile + render.yaml; .gitignore | ✅ done |
-| 13 | Standalone repo via `git subtree split` -> `marcom-ai-standalone` branch + folder `..\..\marcom-ai-standalone` | ⏳ in progress |
+| 13 | Standalone repo: `git subtree split` -> branch `marcom-ai-standalone`, cloned to `Downloads\micro\marcom-ai-standalone` (branch main, 12 project commits, no remote); fresh-venv install: 99 + 20 tests pass | ✅ done — not pushed (needs user confirmation) |
 
 ## How to resume
 ```powershell
