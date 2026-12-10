@@ -1,12 +1,13 @@
 """Retrieval-Augmented Generation over the brand knowledge base.
 
 Pipeline: ingest (markdown / text) -> chunk by section heading -> tokenize ->
-BM25 index (pure Python, in memory) -> retrieve top-k with citations ->
-grounded answer (Azure OpenAI when configured, otherwise extractive).
+hybrid retrieval (BM25 + char n-gram, optional Gemini embeddings, fused with RRF,
+query expansion) -> top-k with citations -> grounded answer from the configured
+LLM with citation validation, otherwise an extractive answer.
 
-LOCAL: BM25 lexical retrieval is a real, working retriever - not a mock. In an
-Azure deployment the same `search()` contract would be backed by Azure AI Search
-(hybrid vector + keyword), see README "Production mapping".
+LOCAL: the lexical retrievers are real, working retrievers - not mocks. In an
+Azure deployment the same `search()` contract could be backed by Azure AI Search
+(vector + keyword + semantic ranker).
 """
 from __future__ import annotations
 

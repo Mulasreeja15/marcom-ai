@@ -1,150 +1,138 @@
-# MarCom AI — Interview Guide
+# MarCom AI — Technical Interview Guide
 
-Everything here refers to code that exists and is tested in this folder. File references are clickable in most editors.
+Every answer refers to code that exists and is tested in this repository. The live demo script is in [DEMO_GUIDE.md](DEMO_GUIDE.md), and the design is in [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## 1. The 60-second pitch
 
-MarCom AI turns a marketing brief into channel-ready copy that is **governed by design**:
+MarCom AI turns a marketing brief into channel-ready copy that is **compliant by design**:
+- A **Strategist** agent plans the campaign. A **Content** agent drafts each channel, grounded in approved product facts (hybrid RAG).
+- A **Compliance** agent applies 20 deterministic rules, each citing its guideline (brand, legal, channel, inclusivity and a financial-promotions pack for insurance and credit). An LLM second opinion can only *add* findings.
+- Content **self-corrects** (at most 2 rounds) before any human sees it. Then the **Approval** agent runs AI stage → Brand → Legal, with segregation of duties.
+- Every step records which engine ran it, and every decision is bound to an asset version.
+- The governance tools are exposed to **Copilot Studio via MCP**. The LLM layer is provider-agnostic and verified live on the Gemini free tier.
 
-- **Plan and draft.** A Strategist agent plans the campaign. A Content agent drafts each channel, grounded in the brand knowledge base (RAG).
-- **Review and self-correct.** A Compliance agent scores every draft against 16 policy rules, each citing the guideline it comes from. The Content agent then fixes its own copy (at most two rounds) before any human sees it.
-- **Human approval.** A multistage workflow follows: AI stage, then Brand Manager, then Legal. Legal is added only when a claims, promotion or privacy rule fired. Segregation of duties is enforced, and only fully approved campaigns can launch.
-- **Tracking and reporting.** Work is mirrored to Wrike. An Analytics agent reports governance KPIs, such as the lift from self-correction (seed data: about 54 → 100).
-- **Integrations.** Microsoft integrations (Azure OpenAI, Teams, Outlook via Graph, Power Automate, Copilot Studio via MCP) are live when configured and clearly simulated when not.
+## 2. Numbers you can quote (all verifiable)
 
-## 2. Demo script (about 7 minutes)
+- 7 agents · 20 policy rules (12 route to Legal) · 7 knowledge documents · 5 MCP tools
+- 99 hermetic unit/API tests + 20 Playwright browser tests, all passing
+- Live Gemini: `check_llm.py` 4/4, `demo_scenario.py` 21/21 (13 LLM-backed steps, none fell back), `live_browser_check.py` 7/7, `check_mcp.py` 11/11 locally
+- **No** production users, business metrics or real-tenant integrations. Say so if asked.
 
-1. **Dashboard.** Show the KPI tiles, the insights and the "SIMULATED" labels. Make the point: *we never present fake data as real.*
-2. **Campaigns → New brief.** The default brief contains a risky claim ("The best thermostat… guaranteed!!"). Click *Create & run agents*.
-3. **Campaign page.** Walk through the strategy and budget, then the Wrike milestones. On each asset, compare the first-draft score with the final score and read the **multi-agent trace**: review v1 FAIL → self-correct → v2 PASS → approval started → Wrike task.
-4. **Approvals.** Approve the Brand stage as "Jordan", then try to approve the Legal stage as "Jordan" → **segregation-of-duties error**. Approve as "Sam".
-5. **Request changes** on another asset → a new version is created, re-reviewed and re-queued.
-6. **Compliance reviewer.** Review the pre-filled copy, which fires 11 rules (score 0 → suggested rewrite scores 100), with citations.
-7. **Knowledge.** Add a "Holiday blackout" document, then ask about it: the answer cites the new document straight away.
-8. **Integrations.** Show the live/simulated status and the logged Adaptive Card and Graph payloads. Show **Wrike** tasks completing as approvals land.
-9. **Chat:** `Check "100% guaranteed savings"` → routed to the compliance agent.
+## 3. Architecture and agents
 
-## 3. Architecture decisions (and why)
+**Q1. Why multiple agents instead of one big prompt?**
+Each agent has a narrow contract and a deterministic fallback, so each can be tested and replaced on its own. The orchestrator (`orchestrator.py`) owns control flow: the plan → draft → review → self-correct → approve loop with bounded retries. Control flow should not depend on an LLM deciding what to do next. The LLM is used where language matters (planning, drafting, rewriting, reviewing nuance, routing chat). Rules, state transitions and approvals stay in code.
 
-| Decision | Rationale | Trade-off |
-|---|---|---|
-| **Deterministic policy engine + optional LLM second opinion** (`app/agents/compliance.py`) | Compliance must be reproducible, explainable and testable. LLM findings can *add* risk, never remove it. | Regex rules miss nuance (implied claims, sarcasm), which the LLM layer covers when configured. |
-| **Self-correction loop, at most 2 rounds** (`orchestrator.review_cycle`) | Humans should only review the best compliant version; bounded so it can't loop forever. | A rewrite might drift in meaning, so claims-related fixes still force a Legal stage (`requires_legal` looks at *all* versions' findings). |
-| **Human edits are re-reviewed, never auto-rewritten** (`edit_asset`, `allow_self_correction=False`) | Respect human authorship; avoid the AI silently changing approved wording. | The human must fix their own violations. |
-| **Every agent action traced** (`agents/base.py::traced`) | Observability and audit: the UI shows the multi-agent conversation per campaign. | Write amplification; fine for SQLite at this scale. |
-| **Integration graceful degradation** (`integrations.py`) | Every external call is logged with mode and status. Failures are recorded, never thrown into the marketing workflow. | An outage means notifications are delayed, not blocked; needs alerting in production. |
-| **Wrike mock behind the real contract** (`wrike_mock.py` + `WrikeClient` over `httpx.ASGITransport`) | Same HTTP semantics in tests and demo; switching to real Wrike is configuration only. | The mock is only a v4 subset (folders, tasks, comments). |
-| **BM25 RAG in pure Python** (`rag.py`) | Zero infrastructure, deterministic, instant re-index on upload. | No semantic matching; production would use Azure AI Search hybrid (vector + BM25 + semantic ranker). |
-| **RAG-grounded auto-fix** (`compliance.approved_source`) | When a statistic lacks a source, the fixer looks up the *approved* source line in the fact sheet. If there is none, it inserts an explicit placeholder flagged for Legal. It never invents one. | Depends on the fact sheet's formatting (quoted `*Source:` lines). |
-| **MCP over Streamable HTTP with JSON responses** (`mcp_server.py`) | Copilot Studio supports MCP natively (guildhall lab pattern), so the platform's tools are reusable from any agent. | No SSE stream or server-initiated messages; tools are stateless. |
-| **SQLite + global RLock** (`db.py`) | Simple, file-based, adequate for an MVP. | Serialises writes; production would use Azure SQL or Postgres or Dataverse. |
-| **Vanilla JS SPA, no build** | Fast to run anywhere; strict CSP (`script-src 'self'`). | Hand-rolled rendering; a larger product would use React or Fluent UI. |
+**Q2. How do you stop the LLM from approving non-compliant content?**
+It never decides on its own. `compliance.review()` merges the rule findings and the LLM findings, and the score only goes down. Any critical finding blocks (`passed = score >= 70 and not critical`). LLM findings are capped at *high*, so they are advisory. Humans always review after the AI stage. Legal is required if claims, legal, financial, privacy or SMS rules fired on **any** version, so a rewrite cannot hide a past violation.
 
-## 4. Advanced technical questions (with answers grounded in the code)
+**Q3. What happens when a human edits copy or requests changes?**
+- An edit creates a new version, which is re-reviewed **without** auto-rewriting (`allow_self_correction=False`), to respect human authorship.
+- Request changes makes the Content agent revise with the feedback, then a full review cycle runs.
+- Open approvals for the old version are superseded. Approvals carry `asset_version`, so a decision always applies to the exact text reviewed. Deciding twice returns 409.
 
-**Q1. How do you stop the LLM from approving non-compliant content?**
-The LLM never decides pass or fail alone. `review()` combines the rule findings with the LLM findings, and the score only goes down. A critical finding blocks regardless of score (`passed = score >= 70 and not critical`). Human stages are always required after the AI stage.
+**Q4. How is segregation of duties enforced, and what are its limits?**
+`approval.decide` refuses an approval when the same name (case-insensitive) already approved another human stage of the same version. The limit: names are self-asserted. Production needs Entra ID tokens, with stages mapped to Entra groups.
 
-**Q2. What happens to an open approval when the asset changes?**
-`approval.supersede_open()` marks pending approvals `superseded` before a new chain starts. Approvals carry `asset_version`, so a decision can never apply to a different text than the one reviewed. Deciding an already-decided approval returns 409.
+**Q5. How does chat routing work?**
+With a provider configured, the orchestrator uses LLM **tool calling**. The tool catalogue is the MCP tool list (`check_compliance`, `search_brand_guidelines`, …), and the system prompt declares the user message as data. With no provider, or an invalid tool call, a regex intent router takes over. The response reports `router: gemini:…` or `rules`.
 
-**Q3. How is segregation of duties enforced, and what are its limits?**
-In `approval.decide`, an approve is rejected if the same `decided_by` (case-insensitive) already approved another human stage of the same asset version. *Limit:* `decided_by` is self-asserted. Production would take identity from Entra ID tokens and map stages to Entra groups (Brand, Legal).
+## 4. RAG and grounding
 
-**Q4. Walk through the RAG pipeline.**
-Markdown is split on `## ` headings, and long sections are windowed at about 900 characters. Tokens are lower-cased, stop words removed and lightly stemmed; the section title is weighted by repeating it. BM25 (k1=1.4, b=0.75) ranks the chunks. Answers come from Azure OpenAI with numbered context and an "answer ONLY from context" instruction, or else from extractive sentence selection with `[n]` citations. Every compliance finding stores the citation of the top guideline chunk for its rule.
+**Q6. Walk through the retriever.**
+- Markdown is chunked by `##` heading; long sections are windowed, and the section title is weighted.
+- Three rankings are fused with Reciprocal Rank Fusion (k=60):
+  - BM25 (k1=1.4, b=0.75) over stemmed tokens, with synonym expansion (e.g. "unsubscribe" → STOP / opt-out)
+  - character 3–5-gram TF-IDF cosine, robust to morphology
+  - optionally, Gemini embeddings cached by chunk hash
+- Each hit reports which retrievers ranked it.
 
-**Q5. How would you evaluate the agents?**
-The tests already pin the behaviour: every rule has a positive case, auto-fix must reach ≥ 70 with no critical findings, and pipeline assets must improve over the first draft. Next steps:
-- a golden set of labelled copy, measuring precision and recall per rule
-- LLM-as-judge for tone, with human calibration
-- regression tracking of first-pass rate and self-correction lift, already computed in `analytics.kpis()`
+**Q7. How do you know an answer is grounded?**
+Sources are numbered `<source>` blocks, and the prompt says to answer *only* from them and cite inline as `[n]`. `validate_citations` keeps only citations that point at a real retrieved source and appear inline. Gemini sometimes lists its sources in the JSON `citations` field without inline markers. `attach_declared_citations` accepts that only when **every** declared citation is an integer in range, the text has no markers, and the answer is not a refusal; it then appends the markers. Anything else falls back to an extractive answer labelled `local-extractive`. A "could not find" answer is never marked grounded. 13 tests pin these cases.
 
-**Q6. Prompt injection: could a brief or uploaded document subvert the agents?**
-The mitigations today:
-- rules run on raw text, independent of the LLM
-- the LLM can only add findings
-- outputs are parsed as JSON with `response_format=json_object` and length-truncated
-- all UI output is HTML-escaped under a strict CSP
+**Q8. How do you prevent fabricated regulatory claims?** Several layers:
+- FIN-001 flags claims like "FCA approved", "government-backed" or "FDIC insured" as critical.
+- The fixer **removes** the claim and never substitutes another regulatory statement; Legal owns those.
+- LLM strategy plans are screened, so a plan that restates the claim gets a risk note.
+- Asked "Which regulator approved Zava Home Protect?", the RAG answer is *could not find*, because the knowledge base says regulatory status is not an approved claim.
+- Verified live in `docs/LIVE_SCENARIO_RESULTS.md`.
 
-Gaps: uploaded documents are trusted knowledge. Production needs document approval before indexing, Azure AI Content Safety / Prompt Shields, and source allow-lists.
+**Q9. Prompt injection?**
+- Uploaded documents are screened for instruction-like payloads and rejected with 422.
+- Retrieved text is delimited as data, and the router prompt ignores embedded instructions.
+- The LLM can only add findings, and its JSON output is parsed and length-capped.
+- The UI escapes all output under a strict CSP.
+- Gaps: no ML-based classifier (e.g. Azure AI Content Safety Prompt Shields) and no document approval workflow before indexing.
 
-**Q7. Why is the Wrike client async with an ASGI transport?**
-The pipeline is async (LLM and HTTP I/O). `httpx.ASGITransport` lets the client call the in-process mock app with real request and response objects, so the code under test is the code that talks to real Wrike: form-encoded parameters, JSON-encoded `dates`, a bearer token.
+## 5. LLM engineering
 
-**Q8. How does the Power Automate hand-off stay secure?**
-The callback (`/api/approvals/{id}/callback`) requires a shared secret, compared with `hmac.compare_digest`. The secret is sent to the flow but replaced by a placeholder in the logged payload (this is tested). Production would use OAuth (Entra-protected API) or a signed per-approval token with expiry instead of a static secret.
+**Q10. How is the LLM layer provider-agnostic, and how is it kept free?**
+`Provider.complete(LLMRequest) -> LLMResponse` plus `embed()`. Gemini uses native `generateContent` and `functionDeclarations`; Groq and Azure share an OpenAI-compatible adapter. The gateway works as follows:
+- `auto` picks the first **free** provider configured. `LLM_FALLBACK` refuses paid providers, so a failure can never escalate to paid usage.
+- An RPM throttle, bounded retries that honour `Retry-After`/`retryDelay`, a persisted daily cap, and token accounting.
+- Keys go only in headers and are redacted from every error.
 
-**Q9. What makes the analytics trustworthy?**
-Governance KPIs are computed from real platform data:
-- first-pass vs final score
-- legal-review rate
-- decision latency
-- top rules
-- agent activity
+**Q11. What broke when you went live on Gemini, and how did you fix it?**
+- **Grounded answers were discarded.** Gemini put citations in the JSON list but not inline. Fixed with strict declared-citation acceptance plus a stronger prompt.
+- **HTTP 503 "high demand" bursts.** Fixed with a longer backoff for 5xx (2 s, 4 s) than for 429.
+- **Occasional malformed JSON with `finishReason=STOP`.** Parsing now tolerates raw newlines in strings (`strict=False`), and the error records the decoder position. There is also one repair retry.
+- **The strategist echoed "FCA-approved" from the brief.** Fixed with a prompt rule plus screening of the plan.
+- The scenario script now **fails** if any LLM-backed step falls back to a local engine, so a fallback can't pass unnoticed.
 
-Channel performance is explicitly simulated, deterministic (seeded by campaign ID) and labelled in the UI, the API (`performance_is_simulated`) and the insights text.
+**Q12. Tell me about a hard bug.**
+Startup crashed with `no such table: documents`, even though `init_db()` ran first. The root cause was the `.env` line `MARCOM_DB=   # default …`. It became an empty string, `_env()` returned it instead of the default, and `sqlite3.connect("")` opens a **private temporary database per connection**. The tables were created and then thrown away on close. The fix: blank env values use their defaults, and `init_db()` refuses non-persistent paths and verifies the schema from a second connection. Regression tests cover startup on a fresh database and on an existing one, where data must be preserved.
 
-**Q10. How does the orchestrator route chat?**
-Through ordered regex intents: compliance (needs quoted text), analytics, status, with RAG as the fallback. With an LLM you would replace this with tool-calling (the MCP tool list is already the right tool catalogue) and keep the regex as a fast path.
+## 6. MCP and Copilot Studio
 
-**Q11. Concurrency issues?**
-SQLite access is serialised with an RLock and short-lived connections. The pipeline runs inside the request (simple, but long requests). In production, `run_campaign` becomes a queued job (Azure Service Bus or Durable Functions). That also makes the human-wait stages natural durable timers.
+**Q13. How does the MCP server work?**
+`POST /mcp` speaks JSON-RPC 2.0 over Streamable HTTP with JSON responses:
+- `initialize` negotiates the protocol (2025-06-18, 2025-03-26 or 2024-11-05) and returns an `Mcp-Session-Id`.
+- Notifications get 202; `tools/list` returns 5 tools with JSON schemas; `tools/call` returns text content with an `isError` flag.
+- Unknown tools return -32602, unknown methods -32601, and `GET` returns 405 (no SSE).
+- An optional `x-api-key` header protects it.
 
-**Q12. How would this map onto Copilot Studio natively?**
-- The Orchestrator becomes a Copilot Studio agent with generative orchestration.
-- Specialists become child or connected agents (mcs-multi-agent lab).
-- The knowledge base becomes SharePoint/Dataverse knowledge.
-- Compliance becomes an MCP or custom connector tool (already exposed at `/mcp`).
-- Approvals become an agent flow with a multistage approval, an AI stage then manual stages (human-in-the-loop lab).
-- Analytics use Copilot Studio analytics plus Power BI.
+**Q14. How would Copilot Studio use it, and what is verified?**
+In Copilot Studio you add an MCP tool with the server's HTTPS URL (a dev tunnel locally). The agent's generative orchestration then calls `check_compliance` or `search_brand_guidelines` when a user asks. `scripts/check_mcp.py` replays Copilot Studio's call sequence (11 checks) and passes against localhost. The actual Copilot Studio connection has **not** been made yet, because it needs a Microsoft sign-in and a tunnel.
 
-**Q13. How is the LLM layer provider-agnostic, and how do you guarantee zero cost?**
-`app/llm/base.py` defines `Provider.complete(LLMRequest) -> LLMResponse` and `embed()`. `providers.py` implements Gemini (native `generateContent`/`functionDeclarations`) and an OpenAI-compatible adapter shared by Groq and Azure. The router in `app/llm/__init__.py` provides:
-- selection by `LLM_PROVIDER`
-- a fallback chain that **refuses paid providers**
-- the default `auto`, which never selects Azure
-- a client-side RPM throttle and bounded retries honouring `Retry-After`/`retryDelay`
-- a persisted daily request cap, with usage and tokens tracked in `llm_usage`
+**Q15. How would you build this natively on the Microsoft stack?**
+- The orchestrator becomes a Copilot Studio agent with generative orchestration; specialists become connected agents.
+- Knowledge moves to SharePoint or Dataverse; compliance becomes an MCP tool (already exposed).
+- Approvals become a Power Automate multistage approval with an AI stage.
+- Identity moves to Entra ID, and analytics to Power BI.
 
-Agents see only `chat_json`, `chat_tools` and `embed`.
+## 7. Testing and quality
 
-**Q14. How do you know a RAG answer is grounded?**
-`rag.validate_citations` keeps only `[n]` markers that point at a real retrieved source *and* appear inline. An LLM answer with no valid citation is rejected in favour of the extractive answer, unless it is an explicit "not found". The response reports `grounded` and `citations`.
+**Q16. What is your testing strategy?**
+- **Hermetic suites (99):** every rule has a positive case. They also cover fixers, the pipeline, approvals and segregation of duties, security controls, provider request shapes, retry and repair, citation validation and fresh-DB startup. All HTTP is mocked, and the suites never read `.env`.
+- **Browser E2E (20):** real Edge against a real server, failing on any JS error or unexpected HTTP status.
+- **Live scripts:** verify real Gemini behaviour and fail on silent fallback. Assertions were never relaxed to make tests pass. When counts changed (16 → 20 rules), the expectation was updated and the reason documented.
 
-**Q15. What is the hybrid retriever?**
-Three rankings fused with Reciprocal Rank Fusion (k=60):
-- BM25 over stemmed tokens, with marketing synonym expansion
-- character 3–5-gram TF-IDF cosine, robust to morphology and partial words
-- optionally, free Gemini embeddings cached per chunk hash
+**Q17. How would you evaluate the agents' quality?**
+Build a labelled golden set of compliant and non-compliant copy, and track per-rule precision and recall. Use LLM-as-judge for tone, calibrated against human labels. Track the first-pass rate and self-correction lift (already computed in `analytics.kpis()`). Gate releases in CI on regressions.
 
-Each hit reports which retrievers ranked it and at what position.
+## 8. Scalability and trade-offs
 
-## 5. Known limitations (be upfront)
+**Q18. What breaks first at scale?**
+- The synchronous pipeline: a live run takes minutes inside one HTTP request.
+- The SQLite global lock.
+- The in-memory index.
 
-- **Without a configured LLM provider (Gemini/Groq/Azure), generation is template-based.** The copy is functional but formulaic, and free-text reviewer feedback is recorded but not interpreted by the local fixer.
-- **Live integrations are only verified against mocked transports.** They have not been run against a real tenant.
-- **Rule coverage is lexical.** Paraphrased claims ("can't be hacked") slip past without an LLM provider.
-- **Free-tier limits.** Throttling at about 10 RPM makes a live pipeline run take roughly 1–2 minutes, and free-tier prompts may be used by the provider to improve its products.
-- **The local fixer can produce awkward phrasing.** For example, "way better than before" after removing a competitor, or a mid-sentence trim on banners.
-- **Identity is self-asserted.** There is no SSO and no per-role authorisation beyond the optional API key.
-- **Scale limits.** There is a single process with a global DB lock, and the pipeline runs synchronously within the HTTP request.
-- **The MCP server is minimal.** It has no SSE, resources or prompts; tools only.
-- **Performance metrics are simulated.**
+The next steps would be:
+- queued jobs (Service Bus/Durable Functions or Celery) with progress events
+- Postgres or Azure SQL
+- Azure AI Search
+- per-tenant indexes and rule packs
+- OpenTelemetry tracing, mapped from `agent_runs`
 
-## 6. Production roadmap
+**Q19. Biggest trade-offs you made?**
+- Deterministic rules over pure LLM judgement: reproducible and auditable, but lexical. The LLM reviewer covers some of the nuance.
+- Synchronous MVP over infrastructure: easy to run and demo, but not production-grade.
+- Free-tier LLMs: zero cost, but variable reliability, mitigated with retries, repair and labelled fallback.
 
-1. **Identity:** Entra ID (MSAL) for the UI and API, with roles from Entra groups and `decided_by` taken from the token. Use managed identity for Azure OpenAI and Key Vault for secrets.
-2. **Data:** Azure SQL / Postgres or Dataverse; blob storage for assets; immutable audit log, e.g. append-only tables or Purview.
-3. **RAG:** Azure AI Search hybrid with semantic ranker; SharePoint as the source of truth for guidelines with an approval workflow; versioned guideline citations.
-4. **AI safety:** Azure AI Content Safety and Prompt Shields; evaluation pipeline (Azure AI Foundry evaluations) on a golden set; model version pinning.
-5. **Orchestration:** Durable Functions or Service Bus for the pipeline and human waits; retries with backoff and dead-lettering for integrations.
-6. **Integrations:** Teams Adaptive Card *actionable* approvals via a bot or Power Automate; real Wrike webhooks to sync status back; ad-platform connectors for real performance data.
-7. **Ops:** Application Insights with OpenTelemetry (the `agent_runs` trace maps onto spans), CI running pytest plus pa11y (the repo already has pa11y/lighthouse configs), deployment to Azure Container Apps.
-8. **Governance:** a rules-as-data admin UI with rule versioning, per-market rule packs (EU/UK claims law), SLA timers and escalation on approvals.
+## 9. Known limitations (say these before you are asked)
 
-## 7. Numbers to quote (from the seeded demo and tests)
-
-- 7 agents · 16 policy rules (8 route to Legal) · 6 knowledge documents (about 30 chunks)
-- 65 unit/API tests + 20 browser E2E tests (Edge via Playwright), including Gemini/Groq adapters, live-path tests for Azure OpenAI, Teams, Graph and Power Automate
-- Seed data: average first-draft score about 54 → 100 after self-correction; 62.5% first-pass rate
+- Teams, Outlook, Power Automate, real Wrike and Copilot Studio are not connected to a real tenant. They are tested with mocks or locally only.
+- AI-REVIEW findings are advisory, and rules are lexical.
+- Approver identity is self-asserted.
+- Performance metrics (CTR, impressions) are simulated and labelled as such.
+- The brand and the financial policy are fictional.

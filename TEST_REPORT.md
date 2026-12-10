@@ -1,11 +1,105 @@
 # MarCom AI — Test Report
 
+**Current as of:** 2026-12-10 09:47 local · **Branch:** `marcom-ai-development`
+**Environment:** Windows 11 · Python 3.14.5 · fastapi 0.166.0 · starlette 1.10.0 · httpx 0.29.0 · uvicorn 0.56.0 ·
+pytest 9.2.0 · playwright 1.65.3 · Microsoft Edge (headless via Playwright `channel="msedge"`)
+
+The automated suites are **hermetic**: they never read `.env`, never use real API keys and never call a real
+provider (`MARCOM_DISABLE_DOTENV=1`, mocked HTTP transports). Live checks against Google Gemini are separate scripts (§2).
+
+## 1. Automated results (recorded run)
+
+| Suite | Command | Tests | Passed | Failed | Errors | Skipped | Duration |
+|---|---|---|---|---|---|---|---|
+| Unit / API / integration (mocked) | `python -m pytest` | 99 | **99** | 0 | 0 | 0 | 26.7 s |
+| Browser E2E, Edge (simulation mode) | `python -m pytest e2e` | 20 | **20** | 0 | 0 | 0 | 17.1 s |
+
+JUnit XML: `data/test-results/unit.xml`, `data/test-results/e2e.xml` (local artifacts; `data/` is git-ignored).
+One warning is printed: a Starlette deprecation notice about `httpx` in `TestClient`; it does not affect results.
+
+| File | Tests | Covers |
+|---|---|---|
+| `tests/test_compliance.py` | 25 | every brand/legal rule fires on a positive case, scoring, critical blocks, RAG-grounded auto-fix |
+| `tests/test_platform.py` | 17 | API pipeline, 3-stage approvals, launch gate, versioning, callback secret, Wrike mock contract, MCP protocol, chat routing, security headers, API key, rate limit, body limit, injection screening |
+| `tests/test_llm_providers.py` | 16 | provider selection (free-only auto/fallback), Gemini/Groq request shapes, tool calling, 429 retry, **5xx backoff**, daily cap, truncation, JSON repair, **raw-newline JSON**, secret redaction, hybrid RAG, quota-free seeding |
+| `tests/test_financial_compliance.py` | 14 | FIN-001..004 on non-compliant vs compliant insurance/credit copy, 6 regulatory-claim phrasings, fixer never invents a regulatory statement, "0% APR" is not a statistic, no false positive on "privacy policy", regulated pipeline → Legal → reject + audit trail, MCP check, **strategist plan restating an unsupported claim is flagged** |
+| `tests/test_rag_citations.py` | 13 | declared-only citations kept and marked inline; inline unchanged; empty / out-of-range / non-integer / string / bool citations rejected; "could not find" never marked grounded |
+| `tests/test_live_integrations.py` | 9 | Teams, Graph, Power Automate, Azure OpenAI live code paths against mocked HTTP |
+| `tests/test_db_startup.py` | 5 | blank env values use defaults, non-persistent DB path rejected, **fresh-DB app startup**, `check_llm.py` init sequence, non-destructive init on an existing DB |
+
+Browser E2E (20): dashboard, 7 nav pages, create & run a campaign, Brand → Legal approval with a segregation-of-duties
+error, request changes, reject, human edit re-review, compliance reviewer (12 findings / 11 rules; **rule catalog = 20 rules**),
+knowledge ingest + ask, Wrike, chat routing, integrations page, launch gate, dark theme + demo reset. Each step fails on any
+JS error or unexpected HTTP ≥ 400.
+
+## 2. Live verification against Google Gemini (free tier, `gemini-3.5-flash-lite`)
+
+Not part of the pytest suites, because they use a real key and free-tier quota. Each script uses a throwaway database.
+
+| Script | What it does | Result |
+|---|---|---|
+| `scripts/check_llm.py` | model available to key, structured JSON, tool calling, grounded RAG answer with valid citations | **4/4 PASS**, RAG mode `gemini:gemini-3.5-flash-lite`, 0 failures |
+| `scripts/demo_scenario.py` | regulated financial-services scenario end to end (see `docs/LIVE_SCENARIO_RESULTS.md`) | **21/21 PASS**; 13 LLM-backed agent steps all live; 19 Gemini calls; 0 provider errors |
+| `scripts/live_browser_check.py` | same workflow driven through the UI in Edge against a live-LLM server; saves `docs/screenshots/` | **7/7 PASS**; no JS errors |
+| `scripts/check_mcp.py` | Copilot Studio's MCP call sequence against the running server | **11/11 PASS** (local endpoint; not yet via a tunnel) |
+
+**Observed during live runs (not hidden):** Gemini intermittently returned HTTP 503 "high demand" and, a few times,
+malformed JSON. Earlier runs showed two steps falling back to local engines; every fallback is **labelled** in the trace
+(`policy-engine`, `local-heuristic`, `local-policy-fixer`) and the scenario script fails when it detects one. Mitigations
+added: longer 5xx backoff, tolerant JSON parsing of raw newlines, decoder position in the error. The recorded 21/21 run had 0 errors.
+
+## 3. Issues found and fixed on 2026-12-10
+
+| # | Symptom | Root cause | Fix | Regression test |
+|---|---|---|---|---|
+| 1 | `sqlite3.OperationalError: no such table: documents` at startup and in `check_llm.py` | `.env` line `MARCOM_DB=   # default …` → empty string; `_env()` returned it instead of the default; `sqlite3.connect("")` opens a private temp DB per connection, so tables vanished | blank env values fall back to defaults; `init_db()` rejects non-persistent paths and verifies the schema from a second connection | `test_db_startup.py` (5) |
+| 2 | Correct Gemini RAG answers replaced by the local extractive answer | Gemini returned `"citations": [2]` without inline `[2]`; validator required inline markers | accept declared citations only when all are valid source numbers and the text has no markers; append markers; prompt requires inline markers | `test_rag_citations.py` (13) |
+| 3 | Strategist plan (Gemini) restated "FCA-approved" from the brief | plans were not screened | prompt forbids restating brief claims; plan text screened by critical rules → risk note | `test_llm_strategy_plan_restating_unsupported_claim_is_flagged` |
+| 4 | Two "malformed JSON" responses with `finishReason=STOP` | not reproduced in 4 targeted calls; raw control characters in strings are a known cause | `json.loads(strict=False)`; decoder message/position recorded | `test_parse_json_tolerates_raw_newlines_in_strings` |
+| 5 | Gemini 503 bursts exhausted retries (1 s, 2 s) | short backoff for server overload | 5xx without `Retry-After` waits 2 s, 4 s | `test_server_overload_backs_off_longer_than_rate_limit` |
+| 6 | E2E rule catalog expected 16 rows | 4 FIN rules intentionally added | expectation updated to 20 (finding counts on the sample copy unchanged) | — |
+
+## 4. Not verified / known limitations
+
+| Area | Status |
+|---|---|
+| Copilot Studio | MCP protocol verified locally only. **No real Copilot Studio connection yet** (needs a public tunnel + Microsoft sign-in). |
+| Teams, Outlook/Graph, Power Automate, real Wrike | request shapes tested against mocks; **never run against a real tenant** |
+| Azure OpenAI | mocked only (paid; opt-in) |
+| Groq, Gemini embeddings | mocked only |
+| Docker image / Render blueprint | written but **not build-tested** (Docker not installed on this machine) |
+| Load, concurrency, accessibility audit, cross-browser, pen-test | not performed |
+
+- AI-REVIEW (LLM) findings are advisory and capped at *high*; the deterministic rules are the blocking gate, and humans see every AI finding.
+- Lexical rules miss paraphrases unless the LLM reviewer catches them.
+- Segregation of duties compares self-asserted names (production: Entra ID identities).
+- The pipeline runs synchronously in the HTTP request (≈ 2–3 min for 2 channels with the free-tier throttle of 10 RPM).
+- The financial policy is **fictional and illustrative**, not a statement of any real regulation.
+
+## 5. How to reproduce
+
+```powershell
+cd marcom-ai
+.\.venv\Scripts\python -m pytest -q                     # 99 unit/API/integration tests (no keys, no network)
+.\.venv\Scripts\pip install -r requirements-dev.txt
+.\.venv\Scripts\python -m pytest e2e -q                 # 20 browser E2E tests (uses installed Edge)
+# live checks (need GEMINI_API_KEY in .env; use free-tier quota):
+.\.venv\Scripts\python scripts\check_llm.py
+.\.venv\Scripts\python scripts\demo_scenario.py --out docs\LIVE_SCENARIO_RESULTS.md
+.\.venv\Scripts\python scripts\live_browser_check.py
+.\.venv\Scripts\python scripts\check_mcp.py            # with the server running on :8000
+```
+
+---
+
+## Historical record: 2026-12-09 report (superseded counts; kept for traceability)
+
 **Date:** 2026-12-09 · **Branch:** `marcom-ai-development`
 **Environment:** Windows 11 · Python 3.14.5 · fastapi 0.166.0 · httpx 0.29.0 · uvicorn 0.56.0 · pytest 9.2.0 ·
 playwright 1.65.3 · Microsoft Edge 158.0.4370.61 (headless, via Playwright `channel="msedge"`)
 **Mode under test:** local simulation. No `.env`; all external integrations unset.
 
-## 1. Results (final recorded run, 13:19:36 – 13:20:08 local)
+### 1. Results (final recorded run, 13:19:36 – 13:20:08 local)
 
 | Suite | Command | Tests | Passed | Failed | Errors | Skipped | Duration |
 |---|---|---|---|---|---|---|---|
@@ -21,7 +115,7 @@ assertion was removed or relaxed.
 
 Pytest prints one warning, a Starlette deprecation notice about `httpx` in `TestClient`. It does not affect results.
 
-## 2. What was tested
+### 2. What was tested
 
 ### Unit / API suite (45 tests, `tests/`)
 
@@ -58,7 +152,7 @@ Each step **fails on any JS error or HTTP ≥ 400**, except the deliberate 409 f
 - `curl` against the dev server on :8000: create → run (score 35 → 100) → Brand → Legal → launch.
 - Response headers on the live server: CSP and `X-Frame-Options: DENY` present.
 
-## 3. Failures found during this run and how they were fixed
+### 3. Failures found during this run and how they were fixed
 
 | # | Symptom | Root cause | Fix | Verification |
 |---|---|---|---|---|
@@ -67,7 +161,7 @@ Each step **fails on any JS error or HTTP ≥ 400**, except the deliberate 409 f
 | 3 | **Intermittent E2E failures** (2 of 4 runs): `test_08` or `test_13` timed out with "element was detached from the DOM" | **Real app bug (race condition).** `render()` is async with no ordering guard. A slow render (e.g. the re-render after saving an asset) that finishes *after* a newer navigation overwrote the current page with a stale view. A real user who clicks quickly would hit this too. | Render sequence token in `static/app.js`: stale results are dropped | 5 of 5 consecutive E2E runs passed after the fix (12.7–15.8 s each), plus the final recorded run |
 | 4 | One unit run took 58 min (`test_pipeline…` 2,370 s, `test_azure_openai…` 1,145 s), but all tests passed | **Environment, not code.** The Windows event log shows the laptop entering Modern Standby at 12:19:57, 5 s after the run started, and exiting at 13:18:28. | None needed | Re-run with the machine awake: 11.95 s |
 
-## 4. Not tested / untested integrations
+### 4. Not tested / untested integrations
 
 These are **not verified against real services**: no credentials were provided, and connecting them needs your sign-in or admin consent.
 
@@ -89,7 +183,7 @@ These are **not verified against real services**: no credentials were provided, 
 - `MARCOM_API_KEY` is tested only at the API level; the UI prompt flow is not exercised by E2E.
 - `run.ps1` was not executed end to end in this run; the server was started with the same uvicorn command.
 
-## 5. Known limitations observed while testing
+### 5. Known limitations observed while testing
 
 - **The local (no-LLM) generator produces formulaic copy,** e.g. "A highly rated thermostat on the market, designed to help." after rewriting a superlative.
 - **Footnote marker missing from titles.** CLM-003 is satisfied by a `*Source:` line anywhere in the asset, so an email *subject* can keep "23%" without a `*` marker (visible in `e2e-04-approvals.png`).
@@ -97,7 +191,7 @@ These are **not verified against real services**: no credentials were provided, 
 - **Self-asserted identity.** Segregation of duties compares free-text names, so it can be bypassed by typing a different name. Production needs Entra ID identities.
 - **Long-running request.** The pipeline runs synchronously inside the HTTP request: about 1 s locally, but it would be much longer with a real LLM.
 
-## 6. How to reproduce
+### 6. How to reproduce
 
 ```powershell
 cd marcom-ai
@@ -107,7 +201,7 @@ cd marcom-ai
 # other browser: $env:E2E_BROWSER_CHANNEL="chrome"
 ```
 
-## 7. Addendum: Azure OpenAI readiness (same day)
+### 7. Addendum: Azure OpenAI readiness (same day)
 
 Changes in `app/llm.py`:
 - automatic retry without `temperature` for reasoning-model deployments
@@ -119,7 +213,7 @@ New tests: `test_reasoning_model_temperature_retry` and `test_llm_errors_are_dia
 Still **not tested against a real Azure OpenAI deployment**: no credentials have been provided yet.
 `scripts/check_llm.py` performs that check once `.env` is filled in.
 
-## 8. Addendum: provider-agnostic LLM, hybrid RAG, security (2026-12-09)
+### 8. Addendum: provider-agnostic LLM, hybrid RAG, security (2026-12-09)
 
 **Result:** unit/API **65/65 passed** (24.9 s); browser E2E **20/20 passed** (19.8 s).
 

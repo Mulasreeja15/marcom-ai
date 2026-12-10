@@ -1,0 +1,25 @@
+# Render Blueprint (free web service). Secrets marked sync:false are entered in the Render dashboard,
+# never committed. See DEPLOYMENT.md before making a public demo.
+services:
+  - type: web
+    name: marcom-ai
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: LLM_PROVIDER
+        value: auto                 # gemini if GEMINI_API_KEY is set, else clearly-labelled simulation
+      - key: GEMINI_API_KEY
+        sync: false                 # optional; leave empty for a zero-cost simulation-mode demo
+      - key: LLM_DAILY_REQUEST_LIMIT
+        value: "100"                # hard cap on free-tier usage for a public URL
+      - key: MARCOM_API_KEY
+        generateValue: true         # state-changing API calls need X-API-Key (the UI prompts for it)
+      - key: MCP_API_KEY
+        generateValue: true         # Copilot Studio sends it as the x-api-key header
+      - key: APPROVAL_CALLBACK_SECRET
+        generateValue: true
+      - key: MARCOM_RATE_LIMIT_PER_MIN
+        value: "30"
+      - key: MARCOM_SEED
+        value: "1"

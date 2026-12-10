@@ -1,6 +1,31 @@
+# Python
 .venv/
+venv/
 __pycache__/
 *.pyc
-data/
-.env
 .pytest_cache/
+*.egg-info/
+
+# Secrets: never commit real configuration (only the template)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+
+# Local data: SQLite databases, test output, logs
+data/
+*.db
+*.sqlite
+*.sqlite3
+*.log
+test-results/
+playwright-report/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.claude/

@@ -1,0 +1,12 @@
+.env
+.env.*
+.venv/
+data/
+docs/
+e2e/
+tests/
+scripts/
+**/__pycache__/
+*.db
+*.log
+.git/
