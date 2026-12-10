@@ -103,7 +103,7 @@ views.campaigns = async () => {
     <div class="card"><h2>New campaign brief</h2>
       <form id="newCampaign" class="form">
         <div class="full"><label for="f-name">Name</label><input id="f-name" name="name" required minlength="3" value="Spring Thermostat Push"></div>
-        <div><label for="f-product">Product</label><select id="f-product" name="product">${["Zava Thermostat", "Zava Home Hub", "Zava SecureCam", "Zava Energy Insights"].map((p) => `<option>${p}</option>`).join("")}</select></div>
+        <div><label for="f-product">Product</label><select id="f-product" name="product">${["Zava Thermostat", "Zava Home Hub", "Zava SecureCam", "Zava Energy Insights", "Zava Home Protect", "Zava Pay Monthly"].map((p) => `<option>${p}</option>`).join("")}</select></div>
         <div><label for="f-budget">Budget (USD)</label><input id="f-budget" name="budget" type="number" min="0" value="15000"></div>
         <div class="full"><label for="f-aud">Audience</label><input id="f-aud" name="audience" value="new homeowners"></div>
         <div class="full"><label for="f-obj">Objective</label><input id="f-obj" name="objective" value="Grow spring thermostat sales"></div>
@@ -218,7 +218,7 @@ views.approvals.after = () => {
 
 views.compliance = async () => {
   const rules = await api("/api/compliance/rules");
-  return `<h1>Compliance reviewer</h1><p class="sub">Paste any copy. ${rules.length} policy rules + cited brand guidance (and an Azure OpenAI second opinion when configured).</p>
+  return `<h1>Compliance reviewer</h1><p class="sub">Paste any copy. ${rules.length} policy rules + cited brand guidance, plus an LLM second opinion (Gemini, Groq or Azure OpenAI) when configured.</p>
   <div class="grid g2"><div class="card"><form id="checkForm" class="stack">
     <div><label for="ck-ch">Channel</label><select id="ck-ch" name="channel">${Object.entries(CHANNELS).map(([k, v]) => `<option value="${k}" ${k === "x" ? "selected" : ""}>${v}</option>`).join("")}</select></div>
     <div><label for="ck-t">Title / subject (optional)</label><input id="ck-t" name="title"></div>

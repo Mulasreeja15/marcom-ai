@@ -95,3 +95,15 @@ def test_mcp_check_compliance_flags_financial_copy(client):
     data = json.loads(r.json()["result"]["content"][0]["text"])
     assert data["passed"] is False and data["requires_legal"] is True
     assert {"FIN-001", "FIN-004"} <= {f["rule_id"] for f in data["findings"]}
+
+
+def test_llm_strategy_plan_restating_unsupported_claim_is_flagged(monkeypatch):
+    from app.agents import strategist
+
+    async def fake(*a, **k):
+        return {"summary": "Grow uptake with FCA-approved peace of mind.", "objectives": ["Grow uptake"],
+                "channel_mix": [], "milestones": [], "risk_notes": []}
+    monkeypatch.setattr(strategist.llm, "chat_json", fake)
+    import asyncio
+    plan = asyncio.run(strategist.plan({"name": "x", "channels": ["email"], "budget": 1}))
+    assert any("FIN-001" in n for n in plan["risk_notes"])
