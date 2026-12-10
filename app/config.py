@@ -36,8 +36,12 @@ if os.environ.get("MARCOM_DISABLE_DOTENV") != "1":  # tests set this so they nev
 
 
 def _env(name: str, default: str = "") -> str:
-    value = os.environ.get(name, default).strip()
-    return "" if value.upper().startswith("PASTE_") else value  # unedited .env placeholders = not configured
+    value = os.environ.get(name, "").strip()
+    if not value or value.upper().startswith("PASTE_"):  # unedited .env placeholders = not configured
+        # A blank `KEY=` line in .env means "use the default", not "use an empty string".
+        # (An empty MARCOM_DB made sqlite open a throwaway temp DB per connection.)
+        return default
+    return value
 
 
 @dataclass

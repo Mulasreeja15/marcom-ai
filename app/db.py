@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 import threading
 import uuid
@@ -102,9 +103,27 @@ def connect() -> Iterator[sqlite3.Connection]:
             conn.close()
 
 
+REQUIRED_TABLES = frozenset(re.findall(r"CREATE TABLE IF NOT EXISTS (\w+)", SCHEMA))
+
+
 def init_db() -> None:
+    """Create any missing tables (idempotent, non-destructive: never drops or alters existing data).
+
+    Verifies from a *separate* connection that the schema persisted, because each operation
+    opens its own connection: a non-persistent path ("" or ":memory:") would give every
+    connection a fresh empty database and fail later with a confusing "no such table".
+    """
+    path = config.settings.db_path
+    if path in ("", ":memory:"):
+        raise RuntimeError(f"MARCOM_DB={path!r} is not a persistent database path; "
+                           "leave MARCOM_DB unset/blank for data/marcom.db or give a file path.")
     with connect() as conn:
         conn.executescript(SCHEMA)
+    with connect() as conn:
+        present = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    missing = REQUIRED_TABLES - present
+    if missing:
+        raise RuntimeError(f"Database schema did not persist at {path!r}; missing tables: {sorted(missing)}")
 
 
 JSON_COLUMNS = {"channels", "plan", "key_messages"}
