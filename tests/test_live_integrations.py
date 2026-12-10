@@ -69,10 +69,11 @@ def test_power_automate_flow_receives_callback_url(captured, monkeypatch):
 
 
 def test_azure_openai_drives_content_agent(captured, monkeypatch):
-    for k, v in {"aoai_endpoint": "https://x.openai.azure.com", "aoai_key": "k", "aoai_deployment": "gpt"}.items():
+    for k, v in {"aoai_endpoint": "https://x.openai.azure.com", "aoai_key": "k", "aoai_deployment": "gpt",
+                 "llm_provider": "azure_openai"}.items():  # paid provider: explicit opt-in required
         monkeypatch.setattr(config.settings, k, v)
     out = asyncio.run(content.generate({"name": "C", "product": "Zava Thermostat", "channels": ["email"]}, "email"))
-    assert out["mode"] == "azure-openai" and out["title"] == "Zava Thermostat"
+    assert out["mode"] == "azure_openai:gpt" and out["title"] == "Zava Thermostat"
     req = captured[0]
     assert req.headers["api-key"] == "k" and "/openai/deployments/gpt/chat/completions" in req.url.path
     assert json.loads(req.content)["response_format"] == {"type": "json_object"}
@@ -89,7 +90,8 @@ def test_failed_live_call_is_logged_not_raised(client, monkeypatch):
 
 
 def _aoai(monkeypatch):
-    for k, v in {"aoai_endpoint": "https://x.openai.azure.com", "aoai_key": "k", "aoai_deployment": "gpt"}.items():
+    for k, v in {"aoai_endpoint": "https://x.openai.azure.com", "aoai_key": "k", "aoai_deployment": "gpt",
+                 "llm_provider": "azure_openai", "llm_max_retries": 0}.items():
         monkeypatch.setattr(config.settings, k, v)
     llm.reset_state()
 

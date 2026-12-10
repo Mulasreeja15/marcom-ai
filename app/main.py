@@ -43,10 +43,34 @@ CSP = ("default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inlin
 OPEN_WRITE_PATHS = ("/callback",)  # authenticated by their own shared secret
 
 
+_hits: dict[str, list[float]] = {}  # client ip -> recent write timestamps (sliding 60 s window)
+RATE_LIMITED = ("/api/", "/mcp")
+
+
+def _rate_limited(request: Request) -> bool:
+    limit = config.settings.rate_limit_per_min
+    if limit <= 0 or request.method in ("GET", "HEAD", "OPTIONS") or not request.url.path.startswith(RATE_LIMITED):
+        return False
+    import time
+    now, ip = time.monotonic(), (request.client.host if request.client else "unknown")
+    recent = [t for t in _hits.get(ip, []) if now - t < 60]
+    limited = len(recent) >= limit
+    if not limited:
+        recent.append(now)
+    _hits[ip] = recent
+    return limited
+
+
 @app.middleware("http")
 async def security(request: Request, call_next):
     key = config.settings.api_key
     path = request.url.path
+    length = request.headers.get("content-length", "")
+    if length.isdigit() and int(length) > config.settings.max_body_bytes:
+        return JSONResponse({"detail": "Request body too large"}, status_code=413)
+    if _rate_limited(request):
+        # Protects the free LLM quota (and the server) from bursts and abuse.
+        return JSONResponse({"detail": "Too many requests; slow down."}, status_code=429, headers={"Retry-After": "60"})
     if (key and path.startswith("/api/") and request.method not in ("GET", "HEAD", "OPTIONS")
             and not path.endswith(OPEN_WRITE_PATHS)
             and not hmac.compare_digest(request.headers.get("x-api-key", ""), key)):
@@ -261,7 +285,10 @@ def document(doc_id: str):
 
 @app.post("/api/knowledge/documents", status_code=201)
 def add_document(body: DocIn):
-    return rag.add_document(body.title, body.content)
+    try:
+        return rag.add_document(body.title, body.content)
+    except rag.UnsafeDocumentError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 @app.delete("/api/knowledge/documents/{doc_id}", status_code=204)
@@ -271,8 +298,8 @@ def delete_document(doc_id: str):
 
 
 @app.get("/api/knowledge/search")
-def search(q: str, k: int = 5):
-    return {"query": q, "results": rag.search(q, k), "stats": rag.stats()}
+async def search(q: str, k: int = 5):
+    return {"query": q, "results": await rag.search_hybrid(q, min(max(k, 1), 20)), "stats": rag.stats()}
 
 
 @app.post("/api/knowledge/ask")

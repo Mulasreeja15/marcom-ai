@@ -64,7 +64,7 @@ async def plan(c: dict) -> dict:
         "milestones[{name,due,owner}], risk_notes[].",
         f"Brand pillars: {pillars[0]['text'] if pillars else ''}\nBrief: {c}\nDraft plan: {local}", temperature=0.4)
     if result and isinstance(result.get("channel_mix"), list) and isinstance(result.get("milestones"), list):
-        result["mode"] = "azure-openai"
+        result["mode"] = llm.used()
         return result
     local["mode"] = "local-heuristic"
     return local

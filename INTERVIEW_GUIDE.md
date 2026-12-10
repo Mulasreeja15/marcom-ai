@@ -99,11 +99,33 @@ SQLite access is serialised with an RLock and short-lived connections. The pipel
 - Approvals become an agent flow with a multistage approval, an AI stage then manual stages (human-in-the-loop lab).
 - Analytics use Copilot Studio analytics plus Power BI.
 
+**Q13. How is the LLM layer provider-agnostic, and how do you guarantee zero cost?**
+`app/llm/base.py` defines `Provider.complete(LLMRequest) -> LLMResponse` and `embed()`. `providers.py` implements Gemini (native `generateContent`/`functionDeclarations`) and an OpenAI-compatible adapter shared by Groq and Azure. The router in `app/llm/__init__.py` provides:
+- selection by `LLM_PROVIDER`
+- a fallback chain that **refuses paid providers**
+- the default `auto`, which never selects Azure
+- a client-side RPM throttle and bounded retries honouring `Retry-After`/`retryDelay`
+- a persisted daily request cap, with usage and tokens tracked in `llm_usage`
+
+Agents see only `chat_json`, `chat_tools` and `embed`.
+
+**Q14. How do you know a RAG answer is grounded?**
+`rag.validate_citations` keeps only `[n]` markers that point at a real retrieved source *and* appear inline. An LLM answer with no valid citation is rejected in favour of the extractive answer, unless it is an explicit "not found". The response reports `grounded` and `citations`.
+
+**Q15. What is the hybrid retriever?**
+Three rankings fused with Reciprocal Rank Fusion (k=60):
+- BM25 over stemmed tokens, with marketing synonym expansion
+- character 3–5-gram TF-IDF cosine, robust to morphology and partial words
+- optionally, free Gemini embeddings cached per chunk hash
+
+Each hit reports which retrievers ranked it and at what position.
+
 ## 5. Known limitations (be upfront)
 
-- **Without Azure OpenAI, generation is template-based.** The copy is functional but formulaic, and free-text reviewer feedback is recorded but not interpreted by the local fixer.
+- **Without a configured LLM provider (Gemini/Groq/Azure), generation is template-based.** The copy is functional but formulaic, and free-text reviewer feedback is recorded but not interpreted by the local fixer.
 - **Live integrations are only verified against mocked transports.** They have not been run against a real tenant.
-- **Rule coverage is lexical.** Paraphrased claims ("can't be hacked") slip past without the LLM layer.
+- **Rule coverage is lexical.** Paraphrased claims ("can't be hacked") slip past without an LLM provider.
+- **Free-tier limits.** Throttling at about 10 RPM makes a live pipeline run take roughly 1–2 minutes, and free-tier prompts may be used by the provider to improve its products.
 - **The local fixer can produce awkward phrasing.** For example, "way better than before" after removing a competitor, or a mid-sentence trim on banners.
 - **Identity is self-asserted.** There is no SSO and no per-role authorisation beyond the optional API key.
 - **Scale limits.** There is a single process with a global DB lock, and the pipeline runs synchronously within the HTTP request.
@@ -124,5 +146,5 @@ SQLite access is serialised with an RLock and short-lived connections. The pipel
 ## 7. Numbers to quote (from the seeded demo and tests)
 
 - 7 agents · 16 policy rules (8 route to Legal) · 6 knowledge documents (about 30 chunks)
-- 45 unit/API tests + 20 browser E2E tests (Edge via Playwright), including live-path tests for Azure OpenAI, Teams, Graph and Power Automate
+- 65 unit/API tests + 20 browser E2E tests (Edge via Playwright), including Gemini/Groq adapters, live-path tests for Azure OpenAI, Teams, Graph and Power Automate
 - Seed data: average first-draft score about 54 → 100 after self-correction; 62.5% first-pass rate

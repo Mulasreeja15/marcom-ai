@@ -19,7 +19,7 @@ self-contained addition; no lab content was modified):
 ```powershell
 cd marcom-ai
 .\run.ps1            # creates .venv, installs deps, starts http://127.0.0.1:8000
-.\run.ps1 -Test      # same, but runs the 45 unit/API tests first
+.\run.ps1 -Test      # same, but runs the 65 unit/API tests first
 ```
 
 The first start seeds four demo campaigns, which go **through the real agent pipeline** (nothing is hard-coded).
@@ -49,9 +49,9 @@ Legal (when claims, promotions or privacy rules fired) → campaign approved →
 
 | Capability | Default (no config) | Live when configured |
 |---|---|---|
-| LLM (strategy, copy, AI review, RAG answers) | **Simulated**: deterministic templates, heuristics and policy fixer | Azure OpenAI Chat Completions (`AZURE_OPENAI_*`) |
+| LLM (strategy, copy, AI review, RAG answers, chat routing) | **Simulated**: deterministic templates, heuristics and policy fixer | Provider-agnostic: **Google Gemini (free tier)**, **Groq (free plan)**, or Azure OpenAI (paid, explicit opt-in only). See [LLM_SETUP.md](LLM_SETUP.md) |
 | Compliance policy engine (16 rules) | **Real** | same |
-| RAG retrieval | **Real** BM25 index (local) | same contract fits Azure AI Search |
+| RAG retrieval | **Real** local hybrid: BM25 + char n-gram + query expansion, fused with RRF | plus free Gemini embeddings (`RAG_EMBEDDINGS=gemini`) |
 | Multistage approvals, audit trail, segregation of duties | **Real** | plus Power Automate approval flow + callback |
 | Teams notifications | **Simulated**: Adaptive Card payload logged | Teams/Workflows webhook (`TEAMS_WEBHOOK_URL`) |
 | Outlook approval e-mails | **Simulated**: logged | Microsoft Graph `sendMail`, client credentials (`GRAPH_*`) |
@@ -62,11 +62,21 @@ Legal (when claims, promotions or privacy rules fired) → campaign approved →
 The live code paths are unit-tested against mocked HTTP transports (`tests/test_live_integrations.py`).
 They have **not** been run against real tenants: that requires your credentials and admin consent.
 
+## LLM providers (zero-cost by default)
+
+`app/llm/` defines one `Provider` interface: `complete()` with JSON mode, tools and token limits, plus `embed()`. Adapters exist for **Gemini**, **Groq** and **Azure OpenAI**. The gateway handles:
+- provider selection (`LLM_PROVIDER`) and a free-only fallback chain (`LLM_FALLBACK`)
+- client throttling, and retry on 429/5xx with `Retry-After`
+- a persisted daily request cap, token limits and usage accounting
+- one JSON-repair retry, and secret redaction
+
+Agents only call `llm.chat_json()`, `llm.chat_tools()` and `llm.embed()`. Setup and the key handling are described in [LLM_SETUP.md](LLM_SETUP.md).
+
 ## Connecting the Microsoft integrations
 
 Copy `.env.example` to `.env` and fill in only the blocks you want:
 
-1. **Azure OpenAI**: create a resource, deploy a chat model (for example a GPT-4o-class deployment), and set endpoint, key and deployment.
+1. **Azure OpenAI** (paid, so it also needs `LLM_PROVIDER=azure_openai`): see [AZURE_OPENAI_SETUP.md](AZURE_OPENAI_SETUP.md).
 2. **Teams**: in a channel, add a *Workflows* "Post to a channel when a webhook request is received" flow (or an Incoming Webhook) and paste its URL.
 3. **Outlook (Graph)**: register an Entra app, add the *application* permission `Mail.Send`, grant admin consent, and create a client secret. Set `GRAPH_SENDER_UPN` to a licensed mailbox.
 4. **Power Automate approvals**: build a flow with the trigger *When an HTTP request is received*, then *Start and wait for an approval*, then an HTTP POST to `callbackUrl` with `{"decision": "approve|reject|request_changes", "decided_by": "...", "comment": "...", "secret": "<APPROVAL_CALLBACK_SECRET>"}`. The callback must reach this server, so set `PUBLIC_BASE_URL` to a tunnel URL.
@@ -82,6 +92,14 @@ Copy `.env.example` to `.env` and fill in only the blocks you want:
 - **Launch gate**: only fully approved campaigns can launch. A human edit is re-reviewed and never auto-rewritten.
 - Full audit trail: `approvals` (who, when, comment, version), `findings` per version, `agent_runs` per action.
 - Demo reset is allowed from localhost only.
+- Per-client rate limit on writes, `/api/chat` and `/mcp` (`MARCOM_RATE_LIMIT_PER_MIN`), plus a request body size limit (413). Together these protect the free LLM quota.
+- **Prompt-injection defences:**
+  - uploaded knowledge is screened for instruction-like payloads (422)
+  - retrieved text is wrapped in `<source>` blocks and declared as data
+  - the router prompt ignores embedded instructions
+  - the LLM can only *add* compliance findings
+  - RAG answers whose citations are missing or invalid are rejected
+- API keys travel only in headers, are redacted from all errors and logs, and tests never read `.env` (`MARCOM_DISABLE_DOTENV=1`).
 
 ## API (excerpt; full OpenAPI at `/docs`)
 
@@ -95,7 +113,7 @@ Copy `.env.example` to `.env` and fill in only the blocks you want:
 ```powershell
 .\.venv\Scripts\python -m pytest -q
 ```
-45 unit/API tests (plus 20 browser E2E tests in `e2e/`, see TEST_REPORT.md) cover every compliance rule and auto-fix, RAG ingest/search/answer, the end-to-end pipeline,
+65 unit/API tests (plus 20 browser E2E tests in `e2e/`, see TEST_REPORT.md) cover every compliance rule and auto-fix, RAG ingest/search/answer, the end-to-end pipeline,
 the approval stages, request-changes versioning, human edits, the callback secret, segregation of duties,
 the security headers and API key, the Wrike mock contract, the MCP protocol, chat routing, the seeded analytics,
 and the live paths of Azure OpenAI, Teams, Graph and Power Automate.
@@ -104,7 +122,9 @@ and the live paths of Azure OpenAI, Teams, Graph and Power Automate.
 
 ```
 app/agents/   orchestrator, strategist, content, compliance, approval, wrike_sync, analytics
-app/rag.py    chunking + BM25 + grounded answers      app/wrike_mock.py  mock Wrike v4 API
+app/llm/      provider interface, Gemini/Groq/Azure adapters, router (fallback, limits, usage)
+app/rag.py    chunking + hybrid retrieval (BM25, n-gram, embeddings, RRF) + grounded answers
+app/wrike_mock.py  mock Wrike v4 API    scripts/check_llm.py  live connectivity checker
 app/mcp_server.py  MCP endpoint                       app/integrations.py Teams/Graph/Power Automate/Wrike client
 knowledge/    brand guideline documents (fictional "Zava" brand)
 static/       single-page UI      tests/  pytest suite      PROGRESS.md  checkpoint log

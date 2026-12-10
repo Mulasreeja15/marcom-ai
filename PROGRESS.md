@@ -10,6 +10,7 @@ Resume point for any interrupted session. Update after every milestone.
 | 4 | README, .env.example, run.ps1, integration setup docs; live-server E2E verified | ✅ done |
 | 5 | INTERVIEW_GUIDE.md (verified against running app) | ✅ done |
 | 7 | Azure OpenAI readiness: reasoning-model retry, error surfacing, checker script, AZURE_OPENAI_SETUP.md | ✅ done — awaiting user credentials |
+| 8 | Provider-agnostic LLM (Gemini/Groq/Azure), hybrid RAG, grounding checks, LLM tool routing, rate limits, injection screening | ✅ done — 65 unit + 20 E2E pass; awaiting Gemini key for live validation |
 | 6 | Browser E2E suite (Playwright + Edge), TEST_REPORT.md, render-race fix | ✅ done |
 
 ## How to resume
@@ -24,7 +25,7 @@ cd marcom-ai
 - Everything runs locally in simulation mode; live integrations need credentials in `.env` (see README).
 
 ## Next steps (optional)
-1. Follow AZURE_OPENAI_SETUP.md, then run `scripts/check_azure_openai.py` → richer copy + AI second-opinion review (needs your Azure subscription).
+1. Paste the Gemini key into `.env` (line 16), run `scripts/check_llm.py`, restart the server (see LLM_SETUP.md) → richer copy + AI second-opinion review (needs your Azure subscription).
 2. Teams webhook / Graph app registration / Power Automate flow → live notifications and approvals (needs tenant admin consent).
 3. Dev tunnel + Copilot Studio MCP connection (needs Microsoft sign-in).
 4. Production roadmap: see INTERVIEW_GUIDE.md §6.

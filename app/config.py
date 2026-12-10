@@ -31,11 +31,13 @@ def _load_dotenv(path: Path) -> None:
         os.environ.setdefault(key, value)
 
 
-_load_dotenv(ROOT / ".env")
+if os.environ.get("MARCOM_DISABLE_DOTENV") != "1":  # tests set this so they never read real keys
+    _load_dotenv(ROOT / ".env")
 
 
 def _env(name: str, default: str = "") -> str:
-    return os.environ.get(name, default).strip()
+    value = os.environ.get(name, default).strip()
+    return "" if value.upper().startswith("PASTE_") else value  # unedited .env placeholders = not configured
 
 
 @dataclass
@@ -43,7 +45,37 @@ class Settings:
     db_path: str = field(default_factory=lambda: _env("MARCOM_DB", str(ROOT / "data" / "marcom.db")))
     brand_name: str = field(default_factory=lambda: _env("MARCOM_BRAND", "Zava"))
 
-    # Azure OpenAI (LLM for strategist / content / compliance second opinion)
+    # ---- LLM provider selection (provider-agnostic; see app/llm/) ----
+    # auto = first configured FREE provider (gemini, then groq), else local simulation.
+    # Azure OpenAI is paid: it is used only when LLM_PROVIDER=azure_openai, never automatically.
+    llm_provider: str = field(default_factory=lambda: _env("LLM_PROVIDER", "auto").lower())
+    llm_fallback: str = field(default_factory=lambda: _env("LLM_FALLBACK").lower())   # free providers only
+    llm_max_output_tokens: int = field(default_factory=lambda: int(_env("LLM_MAX_OUTPUT_TOKENS", "2048")))
+    llm_timeout: float = field(default_factory=lambda: float(_env("LLM_TIMEOUT", "60")))
+    llm_max_retries: int = field(default_factory=lambda: int(_env("LLM_MAX_RETRIES", "2")))
+    llm_max_retry_wait: float = field(default_factory=lambda: float(_env("LLM_MAX_RETRY_WAIT", "20")))
+    llm_rpm: str = field(default_factory=lambda: _env("LLM_RPM"))  # "" = provider default, "0" = no throttle
+    llm_daily_request_limit: int = field(default_factory=lambda: int(_env("LLM_DAILY_REQUEST_LIMIT", "200")))
+
+    # Google Gemini API (free tier: API key from Google AI Studio, project WITHOUT billing)
+    gemini_api_key: str = field(default_factory=lambda: _env("GEMINI_API_KEY"))
+    gemini_model: str = field(default_factory=lambda: _env("GEMINI_MODEL", "gemini-3.5-flash-lite"))
+    gemini_embedding_model: str = field(default_factory=lambda: _env("GEMINI_EMBEDDING_MODEL", "gemini-embedding-001"))
+    gemini_base_url: str = field(default_factory=lambda: _env("GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta"))
+
+    # Groq (free plan, OpenAI-compatible API)
+    groq_api_key: str = field(default_factory=lambda: _env("GROQ_API_KEY"))
+    groq_model: str = field(default_factory=lambda: _env("GROQ_MODEL", "openai/gpt-oss-20b"))
+    groq_base_url: str = field(default_factory=lambda: _env("GROQ_BASE_URL", "https://api.groq.com/openai/v1"))
+
+    # Retrieval: "off" (BM25 + char n-gram hybrid, fully local) or "gemini" (adds free Gemini embeddings)
+    rag_embeddings: str = field(default_factory=lambda: _env("RAG_EMBEDDINGS", "off").lower())
+
+    # Security
+    rate_limit_per_min: int = field(default_factory=lambda: int(_env("MARCOM_RATE_LIMIT_PER_MIN", "120")))
+    max_body_bytes: int = field(default_factory=lambda: int(_env("MARCOM_MAX_BODY_BYTES", str(1_000_000))))
+
+    # Azure OpenAI (PAID - opt-in only with LLM_PROVIDER=azure_openai)
     aoai_endpoint: str = field(default_factory=lambda: _env("AZURE_OPENAI_ENDPOINT"))
     aoai_key: str = field(default_factory=lambda: _env("AZURE_OPENAI_API_KEY"))
     aoai_deployment: str = field(default_factory=lambda: _env("AZURE_OPENAI_DEPLOYMENT"))

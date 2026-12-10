@@ -51,6 +51,14 @@ CREATE TABLE IF NOT EXISTS documents (
     id TEXT PRIMARY KEY, title TEXT NOT NULL, source TEXT, content TEXT NOT NULL,
     created_at TEXT
 );
+CREATE TABLE IF NOT EXISTS llm_usage (
+    day TEXT NOT NULL, provider TEXT NOT NULL, requests INTEGER NOT NULL DEFAULT 0,
+    failures INTEGER NOT NULL DEFAULT 0, tokens_in INTEGER NOT NULL DEFAULT 0,
+    tokens_out INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, provider)
+);
+CREATE TABLE IF NOT EXISTS embeddings (
+    key TEXT PRIMARY KEY, model TEXT NOT NULL, vector TEXT NOT NULL
+);
 -- State of the MOCK Wrike API (not the platform's own data model)
 CREATE TABLE IF NOT EXISTS wrike_folders (
     id TEXT PRIMARY KEY, title TEXT, description TEXT, project TEXT, created_date TEXT

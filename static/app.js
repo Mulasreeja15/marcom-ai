@@ -324,7 +324,8 @@ async function render() {
 async function refreshChrome() {
   try {
     const [h, p] = await Promise.all([api("/api/health"), api("/api/approvals?status=pending")]);
-    $("#modeChip").innerHTML = h.llm_mode === "azure-openai" ? pill("live", "Azure OpenAI live") : pill("simulated", "LLM: local simulation");
+    $("#modeChip").innerHTML = h.llm_mode === "local-simulation" ? pill("simulated", "LLM: local simulation")
+      : pill(h.llm.last_error && !h.llm.last_ok_at ? "failed" : "live", `LLM: ${h.llm.provider} · ${h.llm.model}`);
     const b = $("#pendingBadge"); b.hidden = !p.length; b.textContent = p.length;
   } catch { /* ignore */ }
 }

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from app import db, rag
+from app import db, llm, rag
 from app.agents import approval, orchestrator
 
 TODAY = date.today()
@@ -40,6 +40,11 @@ async def _approve_all(cid: str, who: dict[int, str]) -> None:
 
 
 async def seed_demo() -> None:
+    with llm.local_only():  # deterministic demo data; never spends free-tier LLM quota
+        await _seed()
+
+
+async def _seed() -> None:
     for i, original in enumerate(DEMO):
         spec = dict(original)
         flow = spec.pop("_flow")

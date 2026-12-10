@@ -36,7 +36,11 @@ def server(tmp_path_factory):
     port = _free_port()
     env = {**os.environ, "MARCOM_DB": str(tmp_path_factory.mktemp("e2e") / "e2e.db"), "MARCOM_SEED": "1",
            "AZURE_OPENAI_ENDPOINT": "", "TEAMS_WEBHOOK_URL": "", "GRAPH_TENANT_ID": "",
-           "POWER_AUTOMATE_APPROVAL_URL": "", "WRIKE_BASE_URL": "", "MARCOM_API_KEY": "", "MCP_API_KEY": ""}
+           "POWER_AUTOMATE_APPROVAL_URL": "", "WRIKE_BASE_URL": "", "MARCOM_API_KEY": "", "MCP_API_KEY": "",
+           # never use real LLM keys/quota from .env in browser tests
+           "MARCOM_DISABLE_DOTENV": "1",
+           "GEMINI_API_KEY": "", "GROQ_API_KEY": "", "LLM_PROVIDER": "simulation", "RAG_EMBEDDINGS": "off",
+           "MARCOM_RATE_LIMIT_PER_MIN": "0"}
     proc = subprocess.Popen([sys.executable, "-m", "uvicorn", "app.main:app", "--host", "127.0.0.1", "--port", str(port)],
                             cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     base = f"http://127.0.0.1:{port}"
@@ -220,8 +224,9 @@ def test_11_chat_routes_to_agents(page):
 
 def test_12_integrations_and_notifications(page):
     page.goto(page.base + "/#/integrations")
-    expect(page.locator(".grid .card")).to_have_count(8)
-    for name in ("Microsoft Teams", "Outlook via Microsoft Graph", "Power Automate approvals", "Wrike"):
+    expect(page.locator(".grid .card")).to_have_count(10)  # + Google Gemini, Groq provider cards
+    for name in ("Google Gemini", "Groq", "Azure OpenAI", "Microsoft Teams", "Outlook via Microsoft Graph",
+                 "Power Automate approvals", "Wrike"):
         expect(page.locator(".card", has_text=name).locator(".pill")).to_contain_text("simulated")
     channels = page.locator("table tbody tr td:nth-child(2)").all_inner_texts()
     assert {"teams", "outlook", "power-automate"} <= set(channels)

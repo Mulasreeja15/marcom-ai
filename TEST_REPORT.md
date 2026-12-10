@@ -117,4 +117,28 @@ New tests: `test_reasoning_model_temperature_retry` and `test_llm_errors_are_dia
 
 **Result after the change:** unit/API **49/49 passed** (11.8 s); browser E2E **20/20 passed** (18.7 s).
 Still **not tested against a real Azure OpenAI deployment**: no credentials have been provided yet.
-`scripts/check_azure_openai.py` performs that check once `.env` is filled in.
+`scripts/check_llm.py` performs that check once `.env` is filled in.
+
+## 8. Addendum: provider-agnostic LLM, hybrid RAG, security (2026-12-09)
+
+**Result:** unit/API **65/65 passed** (24.9 s); browser E2E **20/20 passed** (19.8 s).
+
+**New tests:** `tests/test_llm_providers.py` (14) and 2 new tests in `test_platform.py`. All of them use mocked HTTP; none touches a real provider.
+
+| Area | What is asserted |
+|---|---|
+| Provider selection | `auto` picks Gemini, then Groq, and never Azure (paid) even with Azure credentials present; `LLM_FALLBACK` refuses paid providers; an unedited `PASTE_...` placeholder counts as not configured |
+| Gemini adapter | URL `/v1beta/models/{model}:generateContent`; key only in the `x-goog-api-key` header (not the URL); `systemInstruction`; `generationConfig` with token limit, temperature and JSON mime type; usage tokens recorded |
+| Tool calling | Gemini `functionDeclarations` (empty-schema tools omit `parameters`; no JSON mime type with tools); Groq OpenAI-style `tools`/`tool_calls`; orchestrator chat routed by LLM tool choice, with the rule router as fallback |
+| Resilience | 429 retry honouring `retry-after` and Gemini `retryDelay`; long waits fail fast to the **free** fallback, then local; daily request cap; `MAX_TOKENS` truncation; one JSON-repair retry |
+| Secrets | API key redacted from errors and status (`***`) |
+| Grounding | Invalid citation numbers dropped; an uncited LLM answer is rejected in favour of the extractive answer; sources are delimited as `<source>` data |
+| Hybrid RAG | Synonym expansion plus n-gram retrieval finds SMS opt-out for "unsubscribe from texts"; optional dense ranking joins RRF; chunk embeddings are cached (only the query is re-embedded) |
+| Quota safety | Demo seeding makes **zero** LLM requests; tests and E2E never read `.env` (`MARCOM_DISABLE_DOTENV=1`) |
+| Security | Prompt-injection document rejected (422); per-client rate limit (429 on the 4th write with limit 3; reads unaffected); body too large (413) |
+
+**Changed existing assertions (intended behaviour changes, not weakened):**
+- Azure tests now set `LLM_PROVIDER=azure_openai`, because paid providers are opt-in. The expected mode label changed from `azure-openai` to `azure_openai:gpt` (provider:model).
+- The E2E integrations page now expects 10 cards (8 + Gemini + Groq) and checks that the provider cards show "simulated".
+
+**Not yet verified live:** the Gemini free tier (waiting for your key to be pasted into `.env`), Groq and Gemini embeddings.

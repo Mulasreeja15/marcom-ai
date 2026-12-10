@@ -1,4 +1,7 @@
-# Connecting Azure OpenAI (live LLM mode)
+# Connecting Azure OpenAI (live LLM mode, PAID)
+
+> Zero-budget alternative: use the free Gemini or Groq providers instead (see [LLM_SETUP.md](LLM_SETUP.md)).
+> `scripts/check_llm.py` refuses to run checks against a paid provider.
 
 MarCom AI needs **three values** in `marcom-ai/.env`:
 
@@ -40,13 +43,13 @@ MarCom AI needs **three values** in `marcom-ai/.env`:
    Fill in the three `AZURE_OPENAI_*` lines and save. `.env` is git-ignored.
 6. **Verify with one small call:**
    ```powershell
-   .\.venv\Scripts\python scripts\check_azure_openai.py
+   .\.venv\Scripts\python scripts\check_llm.py --allow-paid   # after setting LLM_PROVIDER=azure_openai
    ```
    `SUCCESS` means you're done. On failure it prints the cause:
    - 401: wrong key
    - 404: wrong endpoint or deployment name
    - 429: quota or TPM limit
-7. **Restart the server.** The sidebar chip changes to **Azure OpenAI live**. The Integrations page shows the last successful call, or the last error if calls fail. If calls fail, agents fall back to local engines, so the app keeps working.
+7. **Opt in explicitly.** Set `LLM_PROVIDER=azure_openai` in `.env`; paid providers are never auto-selected. Then **restart the server**. The sidebar chip shows the active provider and model. The Integrations page shows the last successful call, or the last error if calls fail. If calls fail, agents fall back to local engines, so the app keeps working.
 
 ## Cost guard-rails (recommended)
 

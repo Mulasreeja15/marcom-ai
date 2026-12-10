@@ -411,7 +411,7 @@ async def llm_second_opinion(title: str, body: str, channel: str) -> list[dict]:
         out.append({"rule_id": "AI-REVIEW", "rule_name": "AI reviewer", "category": f.get("category", "tone"),
                     "severity": sev, "message": str(f.get("message", ""))[:300],
                     "excerpt": str(f.get("excerpt", ""))[:200], "suggestion": str(f.get("suggestion", ""))[:300],
-                    "citation": guidance[0]["citation"] if guidance else "", "source": "azure-openai",
+                    "citation": guidance[0]["citation"] if guidance else "", "source": llm.used(),
                     "requires_legal": f.get("category") == "claims"})
     return out
 
@@ -419,6 +419,7 @@ async def llm_second_opinion(title: str, body: str, channel: str) -> list[dict]:
 async def review(title: str, body: str, channel: str) -> dict:
     findings = run_rules(title, body, channel)
     findings += await llm_second_opinion(title, body, channel)
+    reviewer = llm.used()
     score = score_findings(findings)
     critical = any(f["severity"] == "critical" for f in findings)
     return {
@@ -427,7 +428,7 @@ async def review(title: str, body: str, channel: str) -> dict:
         "has_critical": critical,
         "requires_legal": any(f["requires_legal"] for f in findings),
         "findings": findings,
-        "mode": "policy-engine+azure-openai" if llm.mode() == "azure-openai" else "policy-engine",
+        "mode": f"policy-engine+{reviewer}" if reviewer != "local" else "policy-engine",
         "rules_evaluated": len(RULES),
     }
 

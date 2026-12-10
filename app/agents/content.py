@@ -84,7 +84,7 @@ async def generate(campaign: dict, channel: str) -> dict:
         temperature=0.7)
     if result and result.get("body"):
         return {"title": str(result.get("title", ""))[:200], "body": str(result["body"]),
-                "mode": "azure-openai", "sources": sources}
+                "mode": llm.used(), "sources": sources}
     title, body = _local_copy(campaign, channel, g)
     return {"title": title, "body": body, "mode": "local-template", "sources": sources}
 
@@ -100,7 +100,7 @@ async def revise(title: str, body: str, channel: str, findings: list[dict], feed
         temperature=0.3)
     if result and result.get("body"):
         return {"title": str(result.get("title", title)), "body": str(result["body"]),
-                "changes": result.get("changes", []), "mode": "azure-openai"}
+                "changes": result.get("changes", []), "mode": llm.used()}
     new_title, new_body, applied = compliance.auto_fix(title, body, channel, findings)
     changes = [f"Applied {r}: {compliance.RULES_BY_ID[r].name}" for r in applied]
     if feedback:

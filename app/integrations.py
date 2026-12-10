@@ -181,15 +181,28 @@ def status() -> list[dict]:
                 "description": live_desc if live else sim_desc, "env": env}
 
     st = llm.status()
-    aoai_desc = f"Deployment '{s.aoai_deployment}' powers strategy, copy and AI review."
-    if s.aoai_enabled and st["last_error"]:
-        aoai_desc += f" LAST CALL FAILED ({st['last_error_at']}): {st['last_error']} - agents fell back to local engines."
-    elif s.aoai_enabled and st["last_ok_at"]:
-        aoai_desc += f" Last successful call: {st['last_ok_at']}."
+    active = st["provider"]
+
+    def llm_item(name: str, label: str, env: list[str], cost: str) -> dict:
+        p = st["providers"][name]
+        if not p["configured"]:
+            return {"name": label, "mode": "simulated", "env": env,
+                    "description": f"Not configured ({cost}). Agents use local engines unless another provider is active."}
+        role = "ACTIVE" if name == active else ("fallback" if name in st["chain"] else "configured, not selected")
+        desc = f"{role} - model '{p['model']}' ({cost}). Today: {p['today']['requests']} requests, " \
+               f"{p['today']['tokens_in'] + p['today']['tokens_out']} tokens."
+        if p["last_error"]:
+            desc += f" LAST CALL FAILED ({p['last_error_at']}): {p['last_error']} - agents fell back."
+        elif p["last_ok_at"]:
+            desc += f" Last successful call: {p['last_ok_at']}."
+        return {"name": label, "mode": "live" if name in st["chain"] else "available", "env": env, "description": desc}
+
     return [
-        item("Azure OpenAI", s.aoai_enabled, aoai_desc,
-             "Local deterministic engines (templates, heuristics, policy fixer).",
-             ["AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_API_KEY", "AZURE_OPENAI_DEPLOYMENT"]),
+        llm_item("gemini", "Google Gemini", ["GEMINI_API_KEY", "GEMINI_MODEL", "LLM_PROVIDER"], "free tier"),
+        llm_item("groq", "Groq", ["GROQ_API_KEY", "GROQ_MODEL"], "free plan"),
+        llm_item("azure_openai", "Azure OpenAI", ["LLM_PROVIDER=azure_openai", "AZURE_OPENAI_ENDPOINT",
+                                                  "AZURE_OPENAI_API_KEY", "AZURE_OPENAI_DEPLOYMENT"],
+                 "PAID - opt-in only"),
         item("Microsoft Teams", s.teams_enabled, "Adaptive Cards posted to the configured webhook.",
              "Adaptive Card payloads are logged in Notifications.", ["TEAMS_WEBHOOK_URL"]),
         item("Outlook via Microsoft Graph", s.graph_enabled, f"Approval e-mails sent as {s.graph_sender}.",
@@ -206,7 +219,9 @@ def status() -> list[dict]:
          "description": "MCP endpoint at /mcp exposes brand tools to Copilot Studio or any MCP client. "
                         "Needs a public HTTPS URL (e.g. dev tunnel) for Copilot Studio to reach it.",
          "env": ["MCP_API_KEY"]},
-        {"name": "Knowledge retrieval (RAG)", "mode": "local",
-         "description": "BM25 retrieval over the brand knowledge base (Azure AI Search in production).", "env": []},
+        {"name": "Knowledge retrieval (RAG)", "mode": "local" if s.rag_embeddings != "gemini" else "live",
+         "description": "Hybrid retrieval: BM25 + character n-gram similarity fused with RRF"
+                        + (" + Gemini embeddings (free tier)." if s.rag_embeddings == "gemini" else " (fully local)."),
+         "env": ["RAG_EMBEDDINGS"]},
         {"name": "LLM mode", "mode": llm.mode(), "description": "Mode currently used by all agents.", "env": []},
     ]
