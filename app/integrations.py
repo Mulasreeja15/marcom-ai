@@ -180,8 +180,14 @@ def status() -> list[dict]:
         return {"name": name, "mode": "live" if live else "simulated",
                 "description": live_desc if live else sim_desc, "env": env}
 
+    st = llm.status()
+    aoai_desc = f"Deployment '{s.aoai_deployment}' powers strategy, copy and AI review."
+    if s.aoai_enabled and st["last_error"]:
+        aoai_desc += f" LAST CALL FAILED ({st['last_error_at']}): {st['last_error']} - agents fell back to local engines."
+    elif s.aoai_enabled and st["last_ok_at"]:
+        aoai_desc += f" Last successful call: {st['last_ok_at']}."
     return [
-        item("Azure OpenAI", s.aoai_enabled, f"Deployment '{s.aoai_deployment}' powers strategy, copy and AI review.",
+        item("Azure OpenAI", s.aoai_enabled, aoai_desc,
              "Local deterministic engines (templates, heuristics, policy fixer).",
              ["AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_API_KEY", "AZURE_OPENAI_DEPLOYMENT"]),
         item("Microsoft Teams", s.teams_enabled, "Adaptive Cards posted to the configured webhook.",

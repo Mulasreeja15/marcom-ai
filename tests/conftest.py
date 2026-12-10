@@ -9,7 +9,7 @@ sys.path.insert(0, str(ROOT))
 
 # Force a hermetic, offline configuration for every test run.
 for var in ("AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_API_KEY", "AZURE_OPENAI_DEPLOYMENT", "TEAMS_WEBHOOK_URL",
-            "GRAPH_TENANT_ID", "POWER_AUTOMATE_APPROVAL_URL", "WRIKE_BASE_URL", "MCP_API_KEY"):
+            "GRAPH_TENANT_ID", "POWER_AUTOMATE_APPROVAL_URL", "WRIKE_BASE_URL", "MCP_API_KEY", "MARCOM_API_KEY"):
     os.environ[var] = ""
 
 
@@ -17,8 +17,9 @@ for var in ("AZURE_OPENAI_ENDPOINT", "AZURE_OPENAI_API_KEY", "AZURE_OPENAI_DEPLO
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("MARCOM_DB", str(tmp_path / "test.db"))
     monkeypatch.setenv("MARCOM_SEED", "0")
-    from app import config
+    from app import config, llm
     config.reload_settings()
+    llm.reset_state()
     from fastapi.testclient import TestClient
     from app.main import app
     with TestClient(app) as c:
@@ -29,8 +30,9 @@ def client(tmp_path, monkeypatch):
 def seeded_client(tmp_path, monkeypatch):
     monkeypatch.setenv("MARCOM_DB", str(tmp_path / "seeded.db"))
     monkeypatch.setenv("MARCOM_SEED", "1")
-    from app import config
+    from app import config, llm
     config.reload_settings()
+    llm.reset_state()
     from fastapi.testclient import TestClient
     from app.main import app
     with TestClient(app) as c:

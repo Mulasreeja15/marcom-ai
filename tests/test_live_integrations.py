@@ -86,3 +86,44 @@ def test_failed_live_call_is_logged_not_raised(client, monkeypatch):
     monkeypatch.setattr(config.settings, "teams_webhook_url", "https://example/x")
     row = asyncio.run(integrations.notify_teams("Hi", {}, "t"))
     assert row["status"] == "failed" and "down" in row["error"]
+
+
+def _aoai(monkeypatch):
+    for k, v in {"aoai_endpoint": "https://x.openai.azure.com", "aoai_key": "k", "aoai_deployment": "gpt"}.items():
+        monkeypatch.setattr(config.settings, k, v)
+    llm.reset_state()
+
+
+def _patch_transport(monkeypatch, handler):
+    real = httpx.AsyncClient
+    monkeypatch.setattr(llm.httpx, "AsyncClient", lambda *a, **k: real(*a, transport=httpx.MockTransport(handler), **k))
+
+
+def test_reasoning_model_temperature_retry(client, monkeypatch):
+    _aoai(monkeypatch)
+    bodies = []
+
+    def handler(request):
+        body = json.loads(request.content)
+        bodies.append(body)
+        if "temperature" in body:
+            return httpx.Response(400, json={"error": {"message": "Unsupported value: 'temperature' does not support 0.4"}})
+        return httpx.Response(200, json={"choices": [{"message": {"content": '{"answer": "ok"}'}}]})
+
+    _patch_transport(monkeypatch, handler)
+    assert asyncio.run(llm.chat_json("s", "u")) == {"answer": "ok"}
+    assert asyncio.run(llm.chat_json("s", "u")) == {"answer": "ok"}
+    assert ["temperature" in b for b in bodies] == [True, False, False]  # learned once, then omitted
+    assert llm.status()["last_error"] is None and llm.status()["last_ok_at"]
+
+
+@pytest.mark.parametrize("code,hint", [(401, "invalid API key"), (404, "deployment or endpoint not found"),
+                                       (429, "rate limited")])
+def test_llm_errors_are_diagnosed_and_surfaced(client, monkeypatch, code, hint):
+    _aoai(monkeypatch)
+    _patch_transport(monkeypatch, lambda r: httpx.Response(code, json={"error": {"message": "boom"}}))
+    assert asyncio.run(llm.chat_json("s", "u")) is None  # falls back, never raises
+    assert hint in llm.status()["last_error"]
+    aoai = next(i for i in client.get("/api/integrations").json() if i["name"] == "Azure OpenAI")
+    assert aoai["mode"] == "live" and "LAST CALL FAILED" in aoai["description"] and hint in aoai["description"]
+    assert client.get("/api/health").json()["llm"]["failures"] == 1

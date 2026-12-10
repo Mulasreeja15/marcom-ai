@@ -106,3 +106,15 @@ cd marcom-ai
 .\.venv\Scripts\python -m pytest e2e -v                   # 20 browser E2E tests
 # other browser: $env:E2E_BROWSER_CHANNEL="chrome"
 ```
+
+## 7. Addendum: Azure OpenAI readiness (same day)
+
+Changes in `app/llm.py`:
+- automatic retry without `temperature` for reasoning-model deployments
+- diagnosed 401/403/404/429 errors, surfaced on the Integrations page and in `/api/health`
+
+New tests: `test_reasoning_model_temperature_retry` and `test_llm_errors_are_diagnosed_and_surfaced` (3 cases).
+
+**Result after the change:** unit/API **49/49 passed** (11.8 s); browser E2E **20/20 passed** (18.7 s).
+Still **not tested against a real Azure OpenAI deployment**: no credentials have been provided yet.
+`scripts/check_azure_openai.py` performs that check once `.env` is filled in.

@@ -118,7 +118,7 @@ def _404(what: str):
 # ------------------------------------------------------------------ system
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "llm_mode": llm.mode(), "rag": rag.stats()}
+    return {"status": "ok", "llm_mode": llm.mode(), "llm": llm.status(), "rag": rag.stats()}
 
 
 @app.get("/api/integrations")
