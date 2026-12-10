@@ -14,7 +14,9 @@ Resume point for any interrupted session. Update after every milestone.
 | 6 | Browser E2E suite (Playwright + Edge), TEST_REPORT.md, render-race fix | ✅ done |
 | 9 | Fix startup "no such table: documents" (blank MARCOM_DB in .env -> sqlite temp DB); keep Gemini answers with declared-only citations | ✅ done (2026-12-10) — commit 447f8f8 |
 | 10 | Financial-services policy pack (FIN-001..004 + knowledge doc), live scenario script (`scripts/demo_scenario.py`), Gemini JSON/503 hardening | ✅ done — 98 unit + 20 E2E pass; live scenario 21/21 on gemini-3.5-flash-lite |
-| 11 | MCP / Copilot Studio verification, UI check, docs (README, ARCHITECTURE, DEMO_GUIDE, ...), standalone repo, deployment config | ⏳ in progress |
+| 11 | MCP checker (11/11 local), live browser check (7/7), strategist claim screening, UI polish | ✅ done (2026-12-10) |
+| 12 | Docs: README, ARCHITECTURE, DEMO_GUIDE, DEPLOYMENT, INTERVIEW_GUIDE, LINKEDIN_POST, RESUME_BULLETS, NOTICE, TEST_REPORT; Dockerfile + render.yaml; .gitignore | ✅ done |
+| 13 | Standalone repo via `git subtree split` -> `marcom-ai-standalone` branch + folder `..\..\marcom-ai-standalone` | ⏳ in progress |
 
 ## How to resume
 ```powershell
@@ -23,12 +25,16 @@ cd marcom-ai
 .\.venv\Scripts\python -m uvicorn app.main:app --port 8000
 ```
 
-## Status: MVP complete (2026-12-09)
-- 45/45 unit/API tests + 20/20 browser E2E tests pass (see TEST_REPORT.md); fixed a stale-render race found by E2E.
-- Everything runs locally in simulation mode; live integrations need credentials in `.env` (see README).
+## Status (2026-12-10)
+- Unit/API/integration **99/99**, browser E2E **20/20** (see TEST_REPORT.md).
+- Live Gemini (`gemini-3.5-flash-lite`): check_llm 4/4, demo_scenario 21/21, live_browser_check 7/7; MCP check 11/11 (local).
+- Not yet done (needs the user): Copilot Studio connection (dev tunnel + Microsoft sign-in), real Teams/Graph/Power Automate/Wrike,
+  GitHub repo creation/push, hosting (Render blueprint ready, not build-tested), git author email, project license choice.
 
-## Next steps (optional)
-1. Paste the Gemini key into `.env` (line 16), run `scripts/check_llm.py`, restart the server (see LLM_SETUP.md) → richer copy + AI second-opinion review (needs your Azure subscription).
-2. Teams webhook / Graph app registration / Power Automate flow → live notifications and approvals (needs tenant admin consent).
-3. Dev tunnel + Copilot Studio MCP connection (needs Microsoft sign-in).
-4. Production roadmap: see INTERVIEW_GUIDE.md §6.
+## Live checks (use free-tier quota; never run in pytest)
+```powershell
+.\.venv\Scripts\python scripts\check_llm.py
+.\.venv\Scripts\python scripts\demo_scenario.py --out docs\LIVE_SCENARIO_RESULTS.md
+.\.venv\Scripts\python scripts\live_browser_check.py
+.\.venv\Scripts\python scripts\check_mcp.py        # server running on :8000
+```
