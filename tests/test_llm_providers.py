@@ -207,3 +207,24 @@ def test_seeding_never_spends_llm_quota(http, monkeypatch):
 def test_redact_helper(monkeypatch):
     use(monkeypatch, gemini_api_key=SECRET)
     assert base.redact(f"bad key {SECRET} and ?key=AIzaSyABCDEFGHIJKLMNOP") == "bad key *** and ?key=***"
+
+
+def test_parse_json_tolerates_raw_newlines_in_strings():
+    from app.llm.base import LLMError, parse_json
+    assert parse_json('{"title": "Hi", "body": "Line one\nLine two"}')["body"] == "Line one\nLine two"
+    with pytest.raises(LLMError, match=r"malformed JSON \(Expecting"):
+        parse_json('{"a": 1 "b": 2}')
+
+
+def test_server_overload_backs_off_longer_than_rate_limit(http, monkeypatch):
+    use(monkeypatch, gemini_api_key=SECRET, llm_max_retries=2)
+    waits = []
+
+    async def fake_sleep(s):
+        waits.append(s)
+    monkeypatch.setattr(base.asyncio, "sleep", fake_sleep)
+    replies = iter([httpx.Response(503, json={"error": {"message": "high demand"}})] * 2
+                   + [gemini_reply('{"ok": true}')])
+    http["handler"] = lambda r: next(replies)
+    assert asyncio.run(llm.chat_json("s", "u")) == {"ok": True}
+    assert waits == [2, 4]

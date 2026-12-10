@@ -67,7 +67,7 @@ async def review_cycle(asset: dict, allow_self_correction: bool = True, feedback
 
     requires_legal = int(review["requires_legal"] or bool(db.one(
         "SELECT 1 FROM findings WHERE asset_id = ? AND rule_id IN "
-        "('CLM-001','CLM-002','CLM-003','LEG-001','LEG-002','LEG-003','PRV-001','CHN-002') LIMIT 1", (asset["id"],))))
+        "('CLM-001','CLM-002','CLM-003','LEG-001','LEG-002','LEG-003','PRV-001','CHN-002','FIN-001','FIN-002','FIN-003','FIN-004') LIMIT 1", (asset["id"],))))
     db.update("assets", asset["id"], {"compliance_score": review["score"], "requires_legal": requires_legal,
                                       "updated_at": db.now()})
     asset = db.one("SELECT * FROM assets WHERE id = ?", (asset["id"],))

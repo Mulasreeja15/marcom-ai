@@ -12,6 +12,9 @@ Resume point for any interrupted session. Update after every milestone.
 | 7 | Azure OpenAI readiness: reasoning-model retry, error surfacing, checker script, AZURE_OPENAI_SETUP.md | ✅ done — awaiting user credentials |
 | 8 | Provider-agnostic LLM (Gemini/Groq/Azure), hybrid RAG, grounding checks, LLM tool routing, rate limits, injection screening | ✅ done — 65 unit + 20 E2E pass; awaiting Gemini key for live validation |
 | 6 | Browser E2E suite (Playwright + Edge), TEST_REPORT.md, render-race fix | ✅ done |
+| 9 | Fix startup "no such table: documents" (blank MARCOM_DB in .env -> sqlite temp DB); keep Gemini answers with declared-only citations | ✅ done (2026-12-10) — commit 447f8f8 |
+| 10 | Financial-services policy pack (FIN-001..004 + knowledge doc), live scenario script (`scripts/demo_scenario.py`), Gemini JSON/503 hardening | ✅ done — 98 unit + 20 E2E pass; live scenario 21/21 on gemini-3.5-flash-lite |
+| 11 | MCP / Copilot Studio verification, UI check, docs (README, ARCHITECTURE, DEMO_GUIDE, ...), standalone repo, deployment config | ⏳ in progress |
 
 ## How to resume
 ```powershell

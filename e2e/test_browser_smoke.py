@@ -180,7 +180,7 @@ def test_08_compliance_reviewer(page):
     rule_ids = result.locator(".finding strong.mono").all_inner_texts()
     assert len(set(rule_ids)) == 11 and rule_ids.count("CLM-002") == 2  # ... across 11 distinct rules
     expect(result).to_contain_text("Suggested compliant version (score 100)")
-    expect(page.locator("table tbody tr")).to_have_count(16)  # rule catalog
+    expect(page.locator("table tbody tr")).to_have_count(20)  # rule catalog: 16 brand/legal + 4 financial-services (FIN-*)
     page.screenshot(path=SHOTS / "e2e-08-compliance.png", full_page=True)
     _expected_only(page, {409})
 

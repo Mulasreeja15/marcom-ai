@@ -179,7 +179,8 @@ async def chat_json(system: str, user: str, temperature: float | None = 0.4,
         try:
             return parse_json(resp.text)
         except LLMError as exc:
-            _fail(p, f"[bad_response] {exc}")
+            # Diagnostics only (never the content): finish reason + length tell truncation from bad formatting.
+            _fail(p, f"[bad_response] {exc} (finishReason={resp.finish_reason or 'n/a'}, {len(resp.text)} chars)")
             req = LLMRequest(system + "\nReturn ONLY a valid JSON object, no prose.", user,
                              json_mode=True, temperature=0, max_tokens=max_tokens)
     _used.set("local")

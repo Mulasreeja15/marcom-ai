@@ -30,6 +30,14 @@ DEMO = [
      "key_messages": ["Connect lights, locks and cameras in one app", "Works with Matter and Thread"],
      "channels": ["email", "blog", "linkedin"], "budget": 30000, "owner": "Priya (Lifecycle Marketing)",
      "_flow": "draft"},
+    # Regulated financial-services scenario: insurance add-on + device financing (see
+    # knowledge/financial-promotions-policy.md). The brief is deliberately non-compliant.
+    {"name": "Home Protect & Pay Monthly", "product": "Zava Home Protect", "audience": "new SecureCam owners",
+     "objective": "Grow insurance add-on and financing uptake",
+     "key_messages": ["Zava Home Protect covers everything with no exclusions, FCA approved",
+                      "Spread the cost at 0% APR with no credit check"],
+     "channels": ["email", "linkedin"], "budget": 22000, "owner": "Dana (Financial Services Marketing)",
+     "_flow": "pending"},
 ]
 
 

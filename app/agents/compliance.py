@@ -26,7 +26,7 @@ CHANNEL_LIMITS = {  # channel -> (title limit, body limit)
     "linkedin": (None, 700), "instagram": (None, 300),
 }
 PRODUCTS = ["Zava Home Hub", "Zava Thermostat", "Zava SecureCam", "Zava Energy Insights"]
-CAPS_ALLOW = {"HVAC", "STOP", "USB", "WIFI", "HDR", "LED", "FAQ", "MATTER"}
+CAPS_ALLOW = {"HVAC", "STOP", "USB", "WIFI", "HDR", "LED", "FAQ", "MATTER", "FDIC", "FINRA"}
 
 
 @dataclass
@@ -105,7 +105,7 @@ INCLUSIVE = {r"\bhey guys\b": "hi everyone", r"\bguys\b": "everyone", r"\bmanpow
              r"\bmaster bedroom\b": "primary bedroom", r"\bcrazy\b": "remarkable",
              r"\bgrandfathered\b": "legacy", r"\bclick here\b": "learn more"}
 COMPETITORS = r"\b(Fabrikam|Northwind(?: Traders)?|Contoso|Litware)\b"
-STAT = re.compile(r"(?<![\w#$£€])(?!100%)\d+(?:\.\d+)?\s?(?:%(?!\s?off\b)|x\b|times\b)", I)
+STAT = re.compile(r"(?<![\w#$£€])(?!100%)\d+(?:\.\d+)?\s?(?:%(?!\s?(?:off|APR)\b)|x\b|times\b)", I)
 PROMO = re.compile(r"[$£€]\s?\d|\d+%\s?off|\bdiscount|\bfree (?:trial|shipping)|\bsale\b|\bpromo(?:tion)?\b"
                    r"|\bspecial offer\b|\blimited[- ]time\b|\bcoupon\b", I)
 EMAIL = re.compile(r"\b[\w.+-]+@[\w-]+\.[\w.]+\b")
@@ -319,6 +319,40 @@ def _cta_check(title: str, body: str, channel: str) -> list[Hit]:
     return [Hit(body[:50], "No clear call to action.", "Add one approved CTA such as 'Learn more' or 'Get started'.")]
 
 
+# ---------------------------------------------------------------- financial services / insurance
+REGULATORY = (r"\b(?:FCA|SEC|FINRA|FDIC|regulator|government|federally|state)[- ]"
+              r"(?:approved|endorsed|backed|certified|insured|guaranteed)\b"
+              r"|\b(?:approved|endorsed|backed|certified) by (?:the )?(?:FCA|SEC|FINRA|FDIC|regulators?|government)\b"
+              r"|\bfully regulated\b")
+FIN_OVERSTATE = {r"\bcovers everything\b": "helps protect your home", r"\bfully covered\b": "covered within your policy limits",
+                 r"\bno exclusions\b": "clear policy terms", r"\bevery claim (?:is )?paid\b": "a straightforward claims process",
+                 r"\bclaims? (?:are |is )?always paid\b": "a straightforward claims process",
+                 r"\binstant payouts?\b": "a fast claims process", r"\bno credit checks?\b": "credit subject to status",
+                 r"\bguaranteed approval\b": "credit subject to status"}
+CREDIT = re.compile(r"\bAPR\b|\binterest[- ]free\b|\bpay monthly\b|\bfinanc(?:e|ing)\b|\bspread the cost\b"
+                    r"|\bmonthly payments?\b|\bbuy now,? pay later\b", I)
+INSURANCE = re.compile(r"\binsurance\b|\binsured\b|\bHome Protect\b|\bcoverage\b|\bpremiums?\b|\bclaims? process\b", I)
+CREDIT_DISCLOSURE = "Credit subject to status. Representative example at zava.example/finance. Terms apply."
+INSURANCE_DISCLOSURE = "Policy terms, limits and exclusions apply."
+
+
+def _disclosure_check(trigger: re.Pattern, required: str, what: str, line: str):
+    def check(title: str, body: str, channel: str) -> list[Hit]:
+        text = f"{title}\n{body}"
+        m = trigger.search(text)
+        if m and not re.search(required, text, I):
+            return [Hit(_excerpt(text, m), f"{what} ('{m.group(0)}') without the required disclosure.",
+                        f"Add the approved line: '{line}'")]
+        return []
+    return check
+
+
+def _regulatory_fix(title: str, body: str, channel: str) -> tuple[str, str]:
+    """Remove the unsupported regulatory claim; never substitute another regulatory statement."""
+    f = lambda s: re.sub(r"\s*[-\u2013\u2014,]?\s*(?:and |is |are )?(?:" + REGULATORY + r")", "", s, flags=I)  # noqa: E731
+    return f(title), f(body)
+
+
 def _competitor_fix(title: str, body: str, channel: str) -> tuple[str, str]:
     def f(s: str) -> str:
         s = re.sub(r"\b(?:than|like|vs\.?|versus)\s+" + COMPETITORS, "than before", s, flags=I)
@@ -368,6 +402,24 @@ RULES: list[Rule] = [
          _length_check, _length_fix),
     Rule("CHN-002", "SMS compliance", "channel", "high", "SMS opt out reply STOP identify sender",
          _sms_check, _sms_fix, requires_legal=True),
+    Rule("FIN-001", "Unsupported regulatory claim", "financial", "critical",
+         "regulatory endorsement claims approved backed regulator government",
+         _pattern_check(REGULATORY, "Unsupported regulatory/endorsement claim '{m}'.",
+                        "Remove it. Regulatory status is not an approved marketing claim; Legal supplies any required statement."),
+         _regulatory_fix, requires_legal=True),
+    Rule("FIN-002", "Credit promotion without disclosure", "financial", "high",
+         "credit financing promotions APR pay monthly approved credit disclosure",
+         _disclosure_check(CREDIT, r"representative example", "Credit/financing promotion", CREDIT_DISCLOSURE),
+         _append(CREDIT_DISCLOSURE), requires_legal=True),
+    Rule("FIN-003", "Insurance promotion without disclosure", "financial", "high",
+         "insurance promotions cover premiums claims policy terms limits exclusions",
+         _disclosure_check(INSURANCE, r"exclusions apply", "Insurance promotion", INSURANCE_DISCLOSURE),
+         _append(INSURANCE_DISCLOSURE), requires_legal=True),
+    Rule("FIN-004", "Overstated cover or credit terms", "financial", "critical",
+         "never overstate cover covers everything no exclusions claims always paid no credit check",
+         _pattern_check("|".join(FIN_OVERSTATE), "Misleading financial/insurance claim '{m}'.",
+                        "Replace with accurate wording; cover and credit are always subject to terms."),
+         _sub_map(FIN_OVERSTATE), requires_legal=True),
     Rule("EFF-001", "Missing call to action", "effectiveness", "low", "calls to action approved one primary",
          _cta_check, _append("Learn more.")),
 ]
@@ -395,7 +447,8 @@ def run_rules(title: str, body: str, channel: str) -> list[dict]:
 
 
 async def llm_second_opinion(title: str, body: str, channel: str) -> list[dict]:
-    guidance = rag.search(f"{channel} tone claims brand voice", 4)
+    # Retrieve guidance relevant to THIS copy (e.g. the financial-promotions standard for credit/insurance copy).
+    guidance = rag.search(f"{channel} tone claims {title} {body[:300]}", 4)
     ctx = "\n".join(f"- {g['citation']}: {g['text'][:400]}" for g in guidance)
     result = await llm.chat_json(
         "You are a strict brand-compliance reviewer. Using ONLY the guidelines provided, list subtle issues "

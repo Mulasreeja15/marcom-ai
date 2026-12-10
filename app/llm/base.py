@@ -115,7 +115,8 @@ async def post_json(url: str, payload: dict, headers: dict) -> dict:
                     raise LLMError("bad_response", "provider returned non-JSON body") from None
             err = _error(resp)
             retryable = resp.status_code == 429 or resp.status_code >= 500
-            wait = err.retry_after if err.retry_after is not None else 2 ** attempt
+            # Overloaded servers (5xx, e.g. Gemini 503 "high demand") get a longer backoff than 429s.
+            wait = err.retry_after if err.retry_after is not None else 2 ** (attempt + (resp.status_code >= 500))
             if not retryable or attempt >= s.llm_max_retries or wait > s.llm_max_retry_wait:
                 raise err
             attempt += 1
@@ -128,16 +129,17 @@ def parse_json(text: str) -> dict[str, Any]:
     fenced = re.search(r"```(?:json)?\s*(.+?)```", text, re.S)
     if fenced:
         text = fenced.group(1).strip()
+    # strict=False: models often put raw newlines/tabs inside string values (e.g. multi-line email bodies).
     try:
-        value = json.loads(text)
+        value = json.loads(text, strict=False)
     except json.JSONDecodeError:
         start, end = text.find("{"), text.rfind("}")
         if start < 0 or end <= start:
             raise LLMError("bad_response", "model did not return JSON") from None
         try:
-            value = json.loads(text[start:end + 1])
-        except json.JSONDecodeError:
-            raise LLMError("bad_response", "model returned malformed JSON") from None
+            value = json.loads(text[start:end + 1], strict=False)
+        except json.JSONDecodeError as exc:  # decoder message + position only, never the content
+            raise LLMError("bad_response", f"model returned malformed JSON ({exc.msg} at char {exc.pos})") from None
     if not isinstance(value, dict):
         raise LLMError("bad_response", "model returned JSON that is not an object")
     return value
