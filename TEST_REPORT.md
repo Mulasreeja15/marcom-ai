@@ -1,6 +1,6 @@
 # MarCom AI — Test Report
 
-**Current as of:** 2026-12-10 09:47 local · **Branch:** `marcom-ai-development`
+**Current as of:** 2026-12-10 11:05 local · **Repository:** https://github.com/Mulasreeja15/marcom-ai (`main`)
 **Environment:** Windows 11 · Python 3.14.5 · fastapi 0.166.0 · starlette 1.10.0 · httpx 0.29.0 · uvicorn 0.56.0 ·
 pytest 9.2.0 · playwright 1.65.3 · Microsoft Edge (headless via Playwright `channel="msedge"`)
 
@@ -11,16 +11,17 @@ provider (`MARCOM_DISABLE_DOTENV=1`, mocked HTTP transports). Live checks agains
 
 | Suite | Command | Tests | Passed | Failed | Errors | Skipped | Duration |
 |---|---|---|---|---|---|---|---|
-| Unit / API / integration (mocked) | `python -m pytest` | 99 | **99** | 0 | 0 | 0 | 26.7 s |
-| Browser E2E, Edge (simulation mode) | `python -m pytest e2e` | 20 | **20** | 0 | 0 | 0 | 17.1 s |
+| Unit / API / integration (mocked) | `python -m pytest` | 100 | **100** | 0 | 0 | 0 | 33.5 s |
+| Browser E2E, Edge (simulation mode) | `python -m pytest e2e` | 20 | **20** | 0 | 0 | 0 | 16.3 s |
 
+Also verified from a **fresh virtual environment** installed only from `requirements*.txt` in the standalone repository.
 JUnit XML: `data/test-results/unit.xml`, `data/test-results/e2e.xml` (local artifacts; `data/` is git-ignored).
 One warning is printed: a Starlette deprecation notice about `httpx` in `TestClient`; it does not affect results.
 
 | File | Tests | Covers |
 |---|---|---|
 | `tests/test_compliance.py` | 25 | every brand/legal rule fires on a positive case, scoring, critical blocks, RAG-grounded auto-fix |
-| `tests/test_platform.py` | 17 | API pipeline, 3-stage approvals, launch gate, versioning, callback secret, Wrike mock contract, MCP protocol, chat routing, security headers, API key, rate limit, body limit, injection screening |
+| `tests/test_platform.py` | 18 | API pipeline, 3-stage approvals, launch gate, versioning, callback secret, Wrike mock contract, MCP protocol, chat routing, security headers, API key, rate limit, body limit, injection screening, **MCP API key (401 without/wrong key)** |
 | `tests/test_llm_providers.py` | 16 | provider selection (free-only auto/fallback), Gemini/Groq request shapes, tool calling, 429 retry, **5xx backoff**, daily cap, truncation, JSON repair, **raw-newline JSON**, secret redaction, hybrid RAG, quota-free seeding |
 | `tests/test_financial_compliance.py` | 14 | FIN-001..004 on non-compliant vs compliant insurance/credit copy, 6 regulatory-claim phrasings, fixer never invents a regulatory statement, "0% APR" is not a statistic, no false positive on "privacy policy", regulated pipeline → Legal → reject + audit trail, MCP check, **strategist plan restating an unsupported claim is flagged** |
 | `tests/test_rag_citations.py` | 13 | declared-only citations kept and marked inline; inline unchanged; empty / out-of-range / non-integer / string / bool citations rejected; "could not find" never marked grounded |
@@ -41,7 +42,7 @@ Not part of the pytest suites, because they use a real key and free-tier quota. 
 | `scripts/check_llm.py` | model available to key, structured JSON, tool calling, grounded RAG answer with valid citations | **4/4 PASS**, RAG mode `gemini:gemini-3.5-flash-lite`, 0 failures |
 | `scripts/demo_scenario.py` | regulated financial-services scenario end to end (see `docs/LIVE_SCENARIO_RESULTS.md`) | **21/21 PASS**; 13 LLM-backed agent steps all live; 19 Gemini calls; 0 provider errors |
 | `scripts/live_browser_check.py` | same workflow driven through the UI in Edge against a live-LLM server; saves `docs/screenshots/` | **7/7 PASS**; no JS errors |
-| `scripts/check_mcp.py` | Copilot Studio's MCP call sequence against the running server | **11/11 PASS** (local endpoint; not yet via a tunnel) |
+| `scripts/check_mcp.py` | Copilot Studio's MCP call sequence against the running server, with `x-api-key` | **11/11 PASS** (local endpoint, also with the tunnel-session lockdown: unauthenticated writes, `/mcp` and mock Wrike all 401). Not yet via a real tunnel |
 
 **Observed during live runs (not hidden):** Gemini intermittently returned HTTP 503 "high demand" and, a few times,
 malformed JSON. Earlier runs showed two steps falling back to local engines; every fallback is **labelled** in the trace
@@ -57,6 +58,7 @@ added: longer 5xx backoff, tolerant JSON parsing of raw newlines, decoder positi
 | 3 | Strategist plan (Gemini) restated "FCA-approved" from the brief | plans were not screened | prompt forbids restating brief claims; plan text screened by critical rules → risk note | `test_llm_strategy_plan_restating_unsupported_claim_is_flagged` |
 | 4 | Two "malformed JSON" responses with `finishReason=STOP` | not reproduced in 4 targeted calls; raw control characters in strings are a known cause | `json.loads(strict=False)`; decoder message/position recorded | `test_parse_json_tolerates_raw_newlines_in_strings` |
 | 5 | Gemini 503 bursts exhausted retries (1 s, 2 s) | short backoff for server overload | 5xx without `Retry-After` waits 2 s, 4 s | `test_server_overload_backs_off_longer_than_rate_limit` |
+| 7 | MCP key compared with `!=`; mock Wrike accepted **any** bearer token (risky once the port is tunnelled) | not constant-time; no token check | `hmac.compare_digest` for the MCP key; mock Wrike requires the configured `WRIKE_TOKEN` (randomised per tunnel session) | `test_mcp_api_key_required_when_configured`, stricter `test_wrike_mock_contract` |
 | 6 | E2E rule catalog expected 16 rows | 4 FIN rules intentionally added | expectation updated to 20 (finding counts on the sample copy unchanged) | — |
 
 ## 4. Not verified / known limitations
@@ -80,7 +82,7 @@ added: longer 5xx backoff, tolerant JSON parsing of raw newlines, decoder positi
 
 ```powershell
 cd marcom-ai
-.\.venv\Scripts\python -m pytest -q                     # 99 unit/API/integration tests (no keys, no network)
+.\.venv\Scripts\python -m pytest -q                     # 100 unit/API/integration tests (no keys, no network)
 .\.venv\Scripts\pip install -r requirements-dev.txt
 .\.venv\Scripts\python -m pytest e2e -q                 # 20 browser E2E tests (uses installed Edge)
 # live checks (need GEMINI_API_KEY in .env; use free-tier quota):

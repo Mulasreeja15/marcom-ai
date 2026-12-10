@@ -1,8 +1,9 @@
 # Deployment
 
-**Status:** the app has **not** been deployed. Files are prepared: `Dockerfile`, `.dockerignore` and `render.yaml`.
-They have **not been build-tested** because Docker is not installed on the development machine.
-The reliable demo is the local one (see README).
+**Status (2026-12-10): not deployed.** Both free options (Render, Hugging Face Spaces) require you to create an account and
+authorise GitHub access in a browser, so this could not be automated. Neither requires billing for its free tier (check the
+current terms when you sign up). The files are ready: `Dockerfile`, `.dockerignore`, `render.yaml`. They have **not been
+build-tested**, because Docker is not installed on the development machine. The reliable demo is local (see README).
 
 ## Recommended free option: Render (free web service, Docker)
 

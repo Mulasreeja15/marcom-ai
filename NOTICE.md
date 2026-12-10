@@ -5,7 +5,8 @@ MarCom AI was developed as a self-contained addition inside a clone of Microsoft
 (multi-agent orchestration, human-in-the-loop approvals, knowledge grounding, a custom MCP server for
 Copilot Studio). No lab content (text, code or assets) from mcs-labs is included in this project.
 
-The upstream repository is licensed under the MIT License, reproduced below for attribution:
+MarCom AI's own code and documentation are licensed under the MIT License (see `LICENSE`).
+The upstream repository is also licensed under the MIT License, reproduced below for attribution:
 
 ```
 MIT License

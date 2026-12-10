@@ -11,13 +11,14 @@ Served in-process at /mock/wrike/api/v4.
 """
 from __future__ import annotations
 
+import hmac
 import json
 import uuid
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from app import db
+from app import config, db
 
 ROOT_FOLDER = "IEAAMOCKROOT"
 STATUSES = {"Active", "Completed", "Deferred", "Cancelled"}
@@ -55,7 +56,8 @@ async def auth(request: Request, call_next):
     if request.url.path.endswith(("/docs", "/openapi.json")):
         return await call_next(request)
     header = request.headers.get("authorization", "")
-    if not header.lower().startswith("bearer ") or not header[7:].strip():
+    # The mock accepts only the configured WRIKE_TOKEN, so it stays closed when the port is tunnelled.
+    if not header.lower().startswith("bearer ") or not hmac.compare_digest(header[7:].strip(), config.settings.wrike_token):
         return _err(401, "not_authorized", "Authorization required")
     return await call_next(request)
 

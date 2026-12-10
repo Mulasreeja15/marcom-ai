@@ -17,6 +17,7 @@ Resume point for any interrupted session. Update after every milestone.
 | 11 | MCP checker (11/11 local), live browser check (7/7), strategist claim screening, UI polish | ✅ done (2026-12-10) |
 | 12 | Docs: README, ARCHITECTURE, DEMO_GUIDE, DEPLOYMENT, INTERVIEW_GUIDE, LINKEDIN_POST, RESUME_BULLETS, NOTICE, TEST_REPORT; Dockerfile + render.yaml; .gitignore | ✅ done |
 | 13 | Standalone repo: `git subtree split` -> branch `marcom-ai-standalone`, cloned to `Downloads\micro\marcom-ai-standalone` (branch main, 12 project commits, no remote); fresh-venv install: 99 + 20 tests pass | ✅ done — not pushed (needs user confirmation) |
+| 14 | Release prep: MIT LICENSE, noreply author, history scrubbed of local paths, MCP/Wrike-mock auth hardening, devtunnel installed + `scripts/start_copilot_tunnel.ps1`, COPILOT_STUDIO_SETUP.md, publish to GitHub | ✅ done (2026-12-10) |
 
 ## How to resume
 ```powershell
@@ -26,7 +27,7 @@ cd marcom-ai
 ```
 
 ## Status (2026-12-10)
-- Unit/API/integration **99/99**, browser E2E **20/20** (see TEST_REPORT.md).
+- Unit/API/integration **100/100**, browser E2E **20/20** (see TEST_REPORT.md).
 - Live Gemini (`gemini-3.5-flash-lite`): check_llm 4/4, demo_scenario 21/21, live_browser_check 7/7; MCP check 11/11 (local).
 - Not yet done (needs the user): Copilot Studio connection (dev tunnel + Microsoft sign-in), real Teams/Graph/Power Automate/Wrike,
   GitHub repo creation/push, hosting (Render blueprint ready, not build-tested), git author email, project license choice.

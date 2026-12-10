@@ -14,7 +14,7 @@ MarCom AI turns a marketing brief into channel-ready copy that is **compliant by
 ## 2. Numbers you can quote (all verifiable)
 
 - 7 agents · 20 policy rules (12 route to Legal) · 7 knowledge documents · 5 MCP tools
-- 99 hermetic unit/API tests + 20 Playwright browser tests, all passing
+- 100 hermetic unit/API tests + 20 Playwright browser tests, all passing
 - Live Gemini: `check_llm.py` 4/4, `demo_scenario.py` 21/21 (13 LLM-backed steps, none fell back), `live_browser_check.py` 7/7, `check_mcp.py` 11/11 locally
 - **No** production users, business metrics or real-tenant integrations. Say so if asked.
 
@@ -103,7 +103,7 @@ In Copilot Studio you add an MCP tool with the server's HTTPS URL (a dev tunnel 
 ## 7. Testing and quality
 
 **Q16. What is your testing strategy?**
-- **Hermetic suites (99):** every rule has a positive case. They also cover fixers, the pipeline, approvals and segregation of duties, security controls, provider request shapes, retry and repair, citation validation and fresh-DB startup. All HTTP is mocked, and the suites never read `.env`.
+- **Hermetic suites (100):** every rule has a positive case. They also cover fixers, the pipeline, approvals and segregation of duties, security controls, provider request shapes, retry and repair, citation validation and fresh-DB startup. All HTTP is mocked, and the suites never read `.env`.
 - **Browser E2E (20):** real Edge against a real server, failing on any JS error or unexpected HTTP status.
 - **Live scripts:** verify real Gemini behaviour and fail on silent fallback. Assertions were never relaxed to make tests pass. When counts changed (16 → 20 rules), the expectation was updated and the reason documented.
 

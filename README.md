@@ -34,11 +34,11 @@ Generic LLM copywriters make it worse: they produce fluent text with confident, 
 | Capability | Status | Evidence |
 |---|---|---|
 | Live LLM: Google Gemini `gemini-3.5-flash-lite` (free tier) | ✅ **Verified live** | `scripts/check_llm.py` 4/4; [live scenario](docs/LIVE_SCENARIO_RESULTS.md) 21/21 with all 13 LLM steps live |
-| Multi-agent pipeline, self-correction, HITL approvals, audit trail | ✅ Verified (API, browser, live LLM) | 99 unit/API tests, 20 browser E2E, live UI check 7/7 |
+| Multi-agent pipeline, self-correction, HITL approvals, audit trail | ✅ Verified (API, browser, live LLM) | 100 unit/API tests, 20 browser E2E, live UI check 7/7 |
 | Financial-services rules (FIN-001..004), unsupported regulatory claims flagged | ✅ Verified | `tests/test_financial_compliance.py`, live scenario |
 | Hybrid RAG with citation validation; refuses unsupported questions | ✅ Verified live | "Which regulator approved Zava Home Protect?" → *could not find* (no fabrication) |
-| MCP server (5 tools) | ✅ Protocol verified locally | `scripts/check_mcp.py` 11/11 |
-| **Copilot Studio connection** | ⏳ **Not yet connected** | needs a public tunnel + Microsoft sign-in ([steps](#microsoft-copilot-studio-via-mcp)) |
+| MCP server (5 tools), API-key auth | ✅ Verified locally | `scripts/check_mcp.py` 11/11; 401 without key (tested) |
+| **Copilot Studio connection** | ⏳ **Not yet connected** | tunnel launcher + API-key auth ready; needs your Microsoft sign-in ([guide](COPILOT_STUDIO_SETUP.md)) |
 | Teams, Outlook (Graph), Power Automate, real Wrike | 🧪 **Simulated** by default | live code paths tested against mocked HTTP only; never run against a real tenant |
 | Groq, Azure OpenAI, Gemini embeddings | 🧪 Adapters tested with mocks | not run live (Azure is paid and opt-in) |
 | Campaign performance (CTR, impressions) | 🧪 **Simulated**, labelled in the UI | no ad platform connected |
@@ -159,19 +159,18 @@ One `Provider` interface (`complete()` with JSON mode, tools, token limits; `emb
 
 `POST /mcp` implements MCP **Streamable HTTP** (JSON responses, protocol `2025-06-18` / `2025-03-26` / `2024-11-05`) with five tools:
 `search_brand_guidelines`, `check_compliance`, `list_campaigns`, `list_pending_approvals`, `get_governance_kpis`.
+Copilot Studio authenticates with an **API key header** (`x-api-key` = `MCP_API_KEY`). Requests without the key get 401.
 
 ```powershell
-# 1. run the app, then verify the MCP endpoint locally (11 protocol checks)
-.\.venv\Scripts\python scripts\check_mcp.py
-# 2. expose it over HTTPS (Microsoft Dev Tunnels: winget install Microsoft.devtunnel)
-devtunnel user login
-devtunnel host -p 8000 --allow-anonymous      # prints https://<id>-8000.<region>.devtunnels.ms
-.\.venv\Scripts\python scripts\check_mcp.py https://<id>-8000.<region>.devtunnels.ms/mcp
+.\.venv\Scripts\python scripts\check_mcp.py              # 11 protocol checks against http://127.0.0.1:8000/mcp
+devtunnel user login                                    # once (Microsoft Dev Tunnels: winget install Microsoft.devtunnel)
+.\scripts\start_copilot_tunnel.ps1                       # app + tunnel; all write paths locked with per-session keys
 ```
-3. In [Copilot Studio](https://copilotstudio.microsoft.com): open your agent, then **Tools → Add a tool → New tool → Model Context Protocol**. Enter the server name, a description and the URL `https://<tunnel>/mcp`. For authentication, choose **None**, or **API key** (header `x-api-key`) if you set `MCP_API_KEY`. Create the connection and add the tool to the agent. (Menu labels may differ slightly as the portal evolves.)
-4. In the agent's test pane, ask: *"Check this copy for compliance: 'Zava Home Protect covers everything, FCA approved'"*. The agent should call `check_compliance` and return findings FIN-001, FIN-003 and FIN-004.
+Then add the tool in Copilot Studio (**Tools → Add a tool → Model Context Protocol**, URL `https://<tunnel>/mcp`, API key in header `x-api-key`).
+The full step-by-step guide, security model and troubleshooting are in **[COPILOT_STUDIO_SETUP.md](COPILOT_STUDIO_SETUP.md)**.
 
-> Status: steps 1 and 2 are scripted and the endpoint passes locally. Steps 2 to 4 need your Microsoft sign-in and a Copilot Studio license or trial, so this connection has **not** been made yet. Use `--allow-anonymous` only for a short demo, and set `MCP_API_KEY` otherwise.
+> **Status:** the MCP endpoint and its key authentication are verified locally (11/11, plus automated tests). A local server configured as the tunnel session also returned 401 for every unauthenticated write, for `/mcp` and for the mock Wrike API.
+> The live Copilot Studio connection **has not been made yet**: it needs a Dev Tunnels sign-in and a Copilot Studio license or trial.
 
 ## Security and governance controls
 
@@ -191,10 +190,10 @@ pytest · Playwright (Edge) · Google Gemini API · MCP (JSON-RPC over HTTP) · 
 ## Installation and startup
 
 ```powershell
-git clone <your-repo-url> marcom-ai
+git clone https://github.com/Mulasreeja15/marcom-ai.git
 cd marcom-ai
 .\run.ps1                      # creates .venv, installs requirements, starts http://127.0.0.1:8000
-.\run.ps1 -Test                # same, but runs the 99 unit/API tests first
+.\run.ps1 -Test                # same, but runs the 100 unit/API tests first
 ```
 Manual (any OS):
 ```bash
@@ -219,7 +218,7 @@ The first start seeds five demo campaigns through the real pipeline, without usi
 | `WRIKE_BASE_URL`, `WRIKE_TOKEN`, `WRIKE_PARENT_FOLDER_ID` | real Wrike (blank = in-process mock) |
 | `MARCOM_DB`, `MARCOM_SEED` | database path (blank = `data/marcom.db`), demo seeding |
 
-Provider setup: [LLM_SETUP.md](LLM_SETUP.md) · Azure OpenAI: [AZURE_OPENAI_SETUP.md](AZURE_OPENAI_SETUP.md) · Hosting: [DEPLOYMENT.md](DEPLOYMENT.md).
+Provider setup: [LLM_SETUP.md](LLM_SETUP.md) · Azure OpenAI: [AZURE_OPENAI_SETUP.md](AZURE_OPENAI_SETUP.md) · Hosting: [DEPLOYMENT.md](DEPLOYMENT.md) · Copilot Studio: [COPILOT_STUDIO_SETUP.md](COPILOT_STUDIO_SETUP.md).
 
 ## API (full OpenAPI at `/docs`)
 
@@ -257,7 +256,7 @@ Full transcript of a recorded live run: [docs/LIVE_SCENARIO_RESULTS.md](docs/LIV
 
 | Suite | Result |
 |---|---|
-| Unit / API / integration (hermetic, mocked HTTP, no keys) | **99 / 99 passed**, 0 skipped |
+| Unit / API / integration (hermetic, mocked HTTP, no keys) | **100 / 100 passed**, 0 skipped |
 | Browser E2E (Playwright + Edge, simulation mode) | **20 / 20 passed** |
 | Live Gemini: `check_llm.py` · `demo_scenario.py` · `live_browser_check.py` | **4/4 · 21/21 · 7/7** |
 | MCP protocol (`check_mcp.py`, local) | **11 / 11** |
@@ -287,5 +286,7 @@ docs/            live scenario transcript, screenshots
 ```
 
 ## Attribution and license
+
+MarCom AI's original code and documentation are released under the [MIT License](LICENSE).
 
 This project was created as an addition to a clone of Microsoft's [mcs-labs](https://github.com/microsoft/mcs-labs) repository (MIT License, © Microsoft Corporation). It applies patterns from those labs: multi-agent orchestration, human-in-the-loop approvals, knowledge grounding and a custom MCP server for Copilot Studio. No lab content is included or modified. See [NOTICE.md](NOTICE.md). Microsoft, Copilot Studio, Teams, Outlook and Power Automate are trademarks of Microsoft Corporation. This project is not affiliated with or endorsed by Microsoft or Google.

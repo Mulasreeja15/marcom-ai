@@ -8,6 +8,7 @@ the `x-api-key` header.
 """
 from __future__ import annotations
 
+import hmac
 import json
 import uuid
 from typing import Any
@@ -79,7 +80,7 @@ async def mcp_get() -> Response:
 @router.post("/mcp")
 async def mcp(request: Request) -> Response:
     key = config.settings.mcp_api_key
-    if key and request.headers.get("x-api-key") != key:
+    if key and not hmac.compare_digest(request.headers.get("x-api-key", ""), key):  # constant-time
         return JSONResponse(_error(None, -32001, "Unauthorized"), status_code=401)
     try:
         msg = await request.json()

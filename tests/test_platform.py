@@ -106,8 +106,10 @@ def test_knowledge_upload_search_and_ask(client):
 
 
 def test_wrike_mock_contract(client):
-    h = {"Authorization": "bearer t"}
+    from app import config
+    h = {"Authorization": f"bearer {config.settings.wrike_token}"}
     assert client.get("/mock/wrike/api/v4/tasks").status_code == 401
+    assert client.get("/mock/wrike/api/v4/tasks", headers={"Authorization": "bearer wrong"}).status_code == 401
     folder = client.post("/mock/wrike/api/v4/folders/IEAAMOCKROOT/folders", data={"title": "P"}, headers=h).json()
     assert folder["kind"] == "folders"
     fid = folder["data"][0]["id"]
@@ -189,3 +191,12 @@ def test_rate_limit_and_body_size(client, monkeypatch):
     main._hits.clear()
     monkeypatch.setattr(config.settings, "max_body_bytes", 100)
     assert client.post("/api/compliance/check", json={"body": "x" * 200}).status_code == 413
+
+
+def test_mcp_api_key_required_when_configured(client, monkeypatch):
+    from app import config
+    monkeypatch.setattr(config.settings, "mcp_api_key", "mcp-s3cret")
+    ping = {"jsonrpc": "2.0", "id": 1, "method": "ping"}
+    assert client.post("/mcp", json=ping).status_code == 401
+    assert client.post("/mcp", json=ping, headers={"x-api-key": "wrong"}).status_code == 401
+    assert client.post("/mcp", json=ping, headers={"x-api-key": "mcp-s3cret"}).status_code == 200

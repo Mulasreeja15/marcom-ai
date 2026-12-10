@@ -1,6 +1,6 @@
 # LinkedIn post (draft)
 
-> Replace `<repo-link>` before posting. Attach 2–3 images from `docs/screenshots/`, for example `02-campaign-live.png`, `04-compliance.png` and `01-dashboard.png`.
+> Ready to post. Attach 2–3 images from `docs/screenshots/`, for example `02-campaign-live.png`, `04-compliance.png` and `01-dashboard.png`.
 > Every statement below is backed by code and tests in the repository. Don't add usage numbers or business results: none exist yet.
 
 ---
@@ -20,7 +20,7 @@ So I built **MarCom AI**, a multi-agent platform that takes a campaign brief to 
 🔹 **An MCP server** that exposes the governance tools to Microsoft Copilot Studio and other MCP clients
 
 **Engineering I'm proud of:**
-✅ 99 hermetic unit/API tests + 20 Playwright browser tests
+✅ 100 hermetic unit/API tests + 20 Playwright browser tests
 ✅ Live end-to-end scenario scripts that fail loudly if any step silently falls back from the LLM
 ✅ Every agent step records which engine ran it. Simulated integrations are labelled as simulated.
 
@@ -31,6 +31,6 @@ So I built **MarCom AI**, a multi-agent platform that takes a campaign brief to 
 
 The brand and the financial policies in the demo are fictional. Teams, Outlook, Power Automate and the Copilot Studio connection are built and tested against mocks, and are next on my list to connect live.
 
-Code, architecture and test report: <repo-link>
+Code, architecture and test report: https://github.com/Mulasreeja15/marcom-ai
 
 #AIEngineering #GenerativeAI #MultiAgentSystems #RAG #LLM #ResponsibleAI #MarTech #FinancialServices #CopilotStudio #MCP #Python #FastAPI

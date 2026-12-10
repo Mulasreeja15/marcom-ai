@@ -93,7 +93,7 @@ This document describes how the system is built and why. Everything refers to co
 
 ## 6. Testing strategy
 
-- **Hermetic suites** (99 tests) mock every external HTTP call. They pin the rules, the fixers, the pipeline, approvals, security controls, provider request shapes, retry and repair behaviour, citation validation and startup on a fresh database.
+- **Hermetic suites** (100 tests) mock every external HTTP call. They pin the rules, the fixers, the pipeline, approvals, security controls, provider request shapes, retry and repair behaviour, citation validation and startup on a fresh database.
 - **Browser E2E** (20 tests) drives the real UI in Edge against a real server in simulation mode, and fails on any JavaScript error or unexpected HTTP error.
 - **Live scripts** (`check_llm`, `demo_scenario`, `live_browser_check`, `check_mcp`) verify real Gemini behaviour and the MCP protocol on throwaway databases, and fail loudly on fallback.
 
