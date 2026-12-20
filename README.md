@@ -1,4 +1,4 @@
-# MarCom AI — Agentic Marketing Compliance & Brand Governance
+# Multi-Agent Marketing Compliance & Governance
 
 **MarCom AI helps individuals, freelancers and teams turn a campaign brief into marketing copy for email, social media, SMS and the web.** Its agents check drafts against brand guidelines and policy rules, suggest revisions and record human approval decisions.
 
