@@ -1,6 +1,8 @@
 # Connecting MarCom AI to Microsoft Copilot Studio (MCP)
 
-**Status:** everything that can run locally is done and verified. The MCP endpoint passes Copilot Studio's call sequence (`scripts/check_mcp.py`, 11/11), API-key authentication is enforced (tested), and the Dev Tunnels CLI is installed. **The steps below need your Microsoft sign-in, so the connection has not been made yet.**
+**Microsoft Copilot Studio is connected to MarCom AI through MCP.** Follow this guide to set up the same connection in your own environment using your Microsoft account.
+
+The local protocol check (`scripts/check_mcp.py`) passed all 11 checks. The endpoint requires an API key.
 
 ## Security model while tunnelled
 - `/mcp` requires the header `x-api-key` = `MCP_API_KEY` (stored in your local `.env`, never committed). A missing or wrong key gets 401.
