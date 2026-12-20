@@ -14,7 +14,7 @@ The demo includes a financial services scenario covering insurance add-ons and d
 
 ---
 
-## The business problem
+## Marketing compliance challenges
 
 Marketing teams in regulated industries such as banking, insurance and lending publish high volumes of copy across email,
 social, SMS and web. Every asset must be on-brand **and** must not mislead. Typical failures include an insurance ad
@@ -30,19 +30,19 @@ Generic LLM copywriters make it worse: they produce fluent text with confident, 
    Segregation of duties is enforced, and only fully approved campaigns can launch.
 5. Every agent action, finding, version and decision is **recorded** for audit.
 
-## What has been verified (and what has not)
+## Integration and verification status
 
 | Capability | Status | Evidence |
 |---|---|---|
-| Live LLM: Google Gemini `gemini-3.5-flash-lite` (free tier) | ✅ **Verified live** | `scripts/check_llm.py` 4/4; [live scenario](docs/LIVE_SCENARIO_RESULTS.md) 21/21 with all 13 LLM steps live |
-| Multi-agent pipeline, self-correction, HITL approvals, audit trail | ✅ Verified (API, browser, live LLM) | 100 unit/API tests, 20 browser E2E, live UI check 7/7 |
-| Financial-services rules (FIN-001..004), unsupported regulatory claims flagged | ✅ Verified | `tests/test_financial_compliance.py`, live scenario |
-| Hybrid RAG with citation validation; refuses unsupported questions | ✅ Verified live | "Which regulator approved Zava Home Protect?" → *could not find* (no fabrication) |
-| MCP server (5 tools), API-key auth | ✅ Verified locally | `scripts/check_mcp.py` 11/11; 401 without key (tested) |
-| **Microsoft Copilot Studio** | ✅ **Connected via MCP** | Five tools for brand guidance, compliance checks, campaigns, approvals and governance metrics ([setup guide](COPILOT_STUDIO_SETUP.md)) |
-| Teams, Outlook (Graph), Power Automate, real Wrike | 🧪 **Simulated** by default | live code paths tested against mocked HTTP only; never run against a real tenant |
-| Groq, Azure OpenAI, Gemini embeddings | 🧪 Adapters tested with mocks | not run live (Azure is paid and opt-in) |
-| Campaign performance (CTR, impressions) | 🧪 **Simulated**, labelled in the UI | no ad platform connected |
+| Live LLM: Google Gemini `gemini-3.5-flash-lite` (free tier) | **Verified live** | `scripts/check_llm.py` 4/4; [live scenario](docs/LIVE_SCENARIO_RESULTS.md) 21/21 with all 13 LLM steps live |
+| Multi-agent pipeline, self-correction, HITL approvals, audit trail | Verified (API, browser, live LLM) | 100 unit/API tests, 20 browser E2E, live UI check 7/7 |
+| Financial-services rules (FIN-001..004), unsupported regulatory claims flagged | Verified | `tests/test_financial_compliance.py`, live scenario |
+| Hybrid RAG with citation validation; refuses unsupported questions | Verified live | "Which regulator approved Zava Home Protect?" → *could not find* (no fabrication) |
+| MCP server (5 tools), API-key auth | Verified locally | `scripts/check_mcp.py` 11/11; 401 without key (tested) |
+| **Microsoft Copilot Studio** | **Connected via MCP** | Five tools for brand guidance, compliance checks, campaigns, approvals and governance metrics ([setup guide](COPILOT_STUDIO_SETUP.md)) |
+| Teams, Outlook (Graph), Power Automate, real Wrike | **Simulated** by default | live code paths tested against mocked HTTP only; never run against a real tenant |
+| Groq, Azure OpenAI, Gemini embeddings | Adapters tested with mocks | not run live (Azure is paid and opt-in) |
+| Campaign performance (CTR, impressions) | **Simulated**, labelled in the UI | no ad platform connected |
 
 The UI labels every simulated value, and the trace shows which engine ran each step (`gemini:…`, `policy-engine`, `local-template`…).
 

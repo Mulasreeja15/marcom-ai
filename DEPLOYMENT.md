@@ -10,7 +10,7 @@ build-tested**, because Docker is not installed on the development machine. The 
 Why Render: it deploys straight from a GitHub repository, its free web services need no credit card (check the
 current terms before you start), it injects `PORT`, and secrets are entered in its dashboard rather than committed.
 
-Constraints to accept for a portfolio demo:
+Demo hosting constraints
 - **Ephemeral disk.** SQLite lives in `/tmp` and resets on every restart or redeploy. The app re-seeds its demo campaigns at
   startup without LLM calls, so the demo always comes back in a known state.
 - **Cold starts.** Free instances sleep when idle. The first request after a sleep is slow.
@@ -39,8 +39,7 @@ Constraints to accept for a portfolio demo:
 ## Alternatives
 - **Hugging Face Spaces (Docker SDK).** Also free and Docker-based. The Space must listen on the port it expects (default 7860),
   so set `PORT=7860` as a Space variable, and put secrets in *Settings → Variables and secrets*.
-- **Run locally + Dev Tunnel.** `devtunnel host -p 8000` gives a temporary public HTTPS URL. This is good for a live interview
-  demo and for connecting Copilot Studio, and costs nothing.
+- **Run locally + Dev Tunnel.** `devtunnel host -p 8000` gives a temporary public HTTPS URL. For Copilot Studio, follow the [authenticated setup guide](COPILOT_STUDIO_SETUP.md).
 
 ## Local container test (once Docker is available)
 ```bash
