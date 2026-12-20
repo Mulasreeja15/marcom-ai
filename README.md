@@ -1,9 +1,10 @@
 # MarCom AI — Agentic Marketing Compliance & Brand Governance
 
-**A multi-agent AI platform that turns a campaign brief into channel-ready marketing copy that is grounded,
-policy-checked, self-corrected and human-approved, with a full audit trail.** It includes a regulated
-financial-services scenario (insurance add-on + device financing) and exposes its governance tools to
-**Microsoft Copilot Studio over MCP**.
+**MarCom AI helps individuals, freelancers and teams turn a campaign brief into marketing copy for email, social media, SMS and the web.** Its agents check drafts against brand guidelines and policy rules, suggest revisions and record human approval decisions.
+
+MarCom AI is connected to **Microsoft Copilot Studio** through the Model Context Protocol (MCP). Users can ask questions in plain language, such as “Which campaigns are waiting for approval?” or “Does this draft follow our brand guidelines?”
+
+The demo includes a financial services scenario covering insurance add-ons and device financing.
 
 > Built with FastAPI, a provider-agnostic LLM layer (Google Gemini free tier verified live; Groq and Azure OpenAI
 > adapters), hybrid RAG with citation validation, a deterministic policy engine and a multistage human-in-the-loop workflow.
@@ -38,7 +39,7 @@ Generic LLM copywriters make it worse: they produce fluent text with confident, 
 | Financial-services rules (FIN-001..004), unsupported regulatory claims flagged | ✅ Verified | `tests/test_financial_compliance.py`, live scenario |
 | Hybrid RAG with citation validation; refuses unsupported questions | ✅ Verified live | "Which regulator approved Zava Home Protect?" → *could not find* (no fabrication) |
 | MCP server (5 tools), API-key auth | ✅ Verified locally | `scripts/check_mcp.py` 11/11; 401 without key (tested) |
-| **Copilot Studio connection** | ⏳ **Not yet connected** | tunnel launcher + API-key auth ready; needs your Microsoft sign-in ([guide](COPILOT_STUDIO_SETUP.md)) |
+| **Microsoft Copilot Studio** | ✅ **Connected via MCP** | Five tools for brand guidance, compliance checks, campaigns, approvals and governance metrics ([setup guide](COPILOT_STUDIO_SETUP.md)) |
 | Teams, Outlook (Graph), Power Automate, real Wrike | 🧪 **Simulated** by default | live code paths tested against mocked HTTP only; never run against a real tenant |
 | Groq, Azure OpenAI, Gemini embeddings | 🧪 Adapters tested with mocks | not run live (Azure is paid and opt-in) |
 | Campaign performance (CTR, impressions) | 🧪 **Simulated**, labelled in the UI | no ad platform connected |
@@ -161,6 +162,8 @@ One `Provider` interface (`complete()` with JSON mode, tools, token limits; `emb
 `search_brand_guidelines`, `check_compliance`, `list_campaigns`, `list_pending_approvals`, `get_governance_kpis`.
 Copilot Studio authenticates with an **API key header** (`x-api-key` = `MCP_API_KEY`). Requests without the key get 401.
 
+To reproduce the connection in your own environment, run these commands.
+
 ```powershell
 .\.venv\Scripts\python scripts\check_mcp.py              # 11 protocol checks against http://127.0.0.1:8000/mcp
 devtunnel user login                                    # once (Microsoft Dev Tunnels: winget install Microsoft.devtunnel)
@@ -169,8 +172,7 @@ devtunnel user login                                    # once (Microsoft Dev Tu
 Then add the tool in Copilot Studio (**Tools → Add a tool → Model Context Protocol**, URL `https://<tunnel>/mcp`, API key in header `x-api-key`).
 The full step-by-step guide, security model and troubleshooting are in **[COPILOT_STUDIO_SETUP.md](COPILOT_STUDIO_SETUP.md)**.
 
-> **Status:** the MCP endpoint and its key authentication are verified locally (11/11, plus automated tests). A local server configured as the tunnel session also returned 401 for every unauthenticated write, for `/mcp` and for the mock Wrike API.
-> The live Copilot Studio connection **has not been made yet**: it needs a Dev Tunnels sign-in and a Copilot Studio license or trial.
+> **Local checks:** The MCP endpoint and its key authentication are verified locally (11/11, plus automated tests). A local server configured as the tunnel session also returned 401 for every unauthenticated write, for `/mcp` and for the mock Wrike API.
 
 ## Security and governance controls
 
@@ -269,7 +271,7 @@ Details, the issues found and fixed, and the gaps that remain are in [TEST_REPOR
 - **Identity.** Approver names are self-asserted. Next: Entra ID sign-in, with stages mapped to Entra groups.
 - **Rules are lexical.** Paraphrases rely on the LLM reviewer, whose findings are advisory. Next: a labelled golden set with per-rule precision/recall and LLM-as-judge evaluation.
 - **Free-tier variability.** Gemini 503s and occasional malformed JSON are retried, repaired or labelled as fallbacks. Add `GROQ_API_KEY` + `LLM_FALLBACK=groq` for resilience.
-- **Integrations.** Teams, Graph, Power Automate, Wrike and Copilot Studio have not been run against a real tenant.
+- **Integrations.** Teams, Graph, Power Automate, and Wrike have not been run against a real tenant.
 - Retrieval is in-memory. Next: Azure AI Search (vector + semantic ranker) for large corpora.
 
 ## Project layout
